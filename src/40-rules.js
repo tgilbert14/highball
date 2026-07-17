@@ -65,6 +65,7 @@ H.rules = (() => {
     S.tiltWarn = 0; S.tilted = false;
     S.replayGiven = false; S.extraBalls = 0;
     S.saveArmed = true;
+    S.bankCount = 0; S.doubleheader = false; S.matchNum = null;
     for (const t of GEO.targets) t.up = true;
     H.phys.serve();
     H.snd.startup();
@@ -74,8 +75,22 @@ H.rules = (() => {
   function launchDone() {
     if (S.mode === 'serve') {
       S.mode = 'play';
+      S.skillArmed = true; /* the first switch decides the skill shot */
       /* one save per ball: a saved serve doesn't re-arm the window */
       if (S.saveArmed) { S.saveUntil = now() + 8000; S.saveArmed = false; }
+    }
+  }
+
+  /* the skill shot: a soft plunge into the LIT lane is a green board */
+  function judgeSkill(e) {
+    if (!S.skillArmed) return;
+    if (!['pop', 'sling', 'target', 'lane', 'inlane', 'outlane', 'spin'].includes(e.type)) return;
+    S.skillArmed = false;
+    if (e.type === 'lane' && e.i === S.litLane) {
+      add(5000, 'skill');
+      flash('lane' + e.i, 2200);
+      H.snd.bank();
+      H.say('Highball — the board is green. Five thousand.');
     }
   }
 
@@ -91,6 +106,7 @@ H.rules = (() => {
   function endOfBall() {
     S.expressUntil = 0;            /* the Express does not survive the drain */
     GEO.spinner.vspin = 0;         /* nor does the spinner keep earning */
+    S.doubleheader = false; S.bankCount = 0;
     H.snd.quellBell();
     if (S.tilted) { S.tilted = false; S.tiltWarn = 0; nextBall(); return; }
     /* bonus countdown: units x 100 x multiplier, chimed out */
@@ -134,7 +150,18 @@ H.rules = (() => {
     if (S.ballNum >= S.BALLS) {
       S.mode = 'over';
       H.snd.gameOver();
-      H.say(`Game over. Final score ${S.score.toLocaleString()}${S.score >= S.best ? ' — a new best.' : '.'}`);
+      /* the match: the glass draws a tens digit; hit it and the knocker pays */
+      S.matchNum = Math.floor(Math.random() * 10) * 10;
+      const matched = (Math.floor(S.score / 10) % 10) * 10 === S.matchNum;
+      H.say(`Game over. Final score ${S.score.toLocaleString()}${S.score >= S.best ? ' — a new best.' : '.'} Match number ${S.matchNum}.`);
+      if (matched) {
+        setTimeout(() => {
+          H.snd.knocker();
+          flash('match', 4000);
+          H.say('MATCH — a free game, on the house.');
+          H.render.wake();
+        }, 1300);
+      }
       return;
     }
     S.ballNum++;
@@ -151,6 +178,7 @@ H.rules = (() => {
     wasExpress = ex;
     const ev = H.phys.events;
     for (const e of ev) {
+      judgeSkill(e);
       switch (e.type) {
         case 'pop':
           add(100, 'pop'); S.bonusUnits++;
@@ -163,15 +191,28 @@ H.rules = (() => {
           H.snd.sling();
           break;
         case 'target': {
-          add(500, 'target'); S.bonusUnits += 2;
+          /* during the Doubleheader every target is a jackpot car */
+          add(S.doubleheader && H.phys.liveCount() === 2 ? 2500 : 500, 'target');
+          S.bonusUnits += 2;
           flash('rail' + e.id, 700);
           H.snd.target();
           if (GEO.targets.every(t => !t.up)) {
             if (S.multIx < S.MULTS.length - 1) S.multIx++;
             add(3000, 'bank');
+            S.bankCount = (S.bankCount || 0) + 1;
             flash('bonus' + (S.multIx - 1), 2000);
             H.snd.bank();
-            H.say(`Rail bank complete — bonus ${S.MULTS[S.multIx]} times.`);
+            if (S.bankCount >= 2 && !S.doubleheader && S.mode === 'play' && H.phys.liveCount() === 1) {
+              /* THE DOUBLEHEADER: a second locomotive is dispatched */
+              S.doubleheader = true;
+              if (H.phys.dispatchSecond()) {
+                H.snd.horn();
+                flash('express', 4000);
+                H.say('THE DOUBLEHEADER — a second locomotive is on the track. Targets pay twenty-five hundred.');
+              }
+            } else {
+              H.say(`Rail bank complete — bonus ${S.MULTS[S.multIx]} times.`);
+            }
             setTimeout(bankReset, 1100);
           }
           break;
@@ -227,6 +268,12 @@ H.rules = (() => {
         }
         case 'drain': {
           if (S.mode !== 'play' && S.mode !== 'serve') break;
+          if (H.phys.liveCount() > 0) {
+            /* one locomotive home; the other is still running the line */
+            if (S.doubleheader) { S.doubleheader = false; H.say('One locomotive home. Single track again.'); }
+            H.snd.drain();
+            break;
+          }
           if (now() < S.saveUntil && !S.tilted) {
             H.phys.serve();
             S.mode = 'serve';
@@ -237,6 +284,10 @@ H.rules = (() => {
             H.snd.drain();
             endOfBall();
           }
+          break;
+        }
+        case 'clank': {
+          H.snd.clank();
           break;
         }
       }

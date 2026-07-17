@@ -15,7 +15,10 @@ the bonus multiplier. **Slingshots** that kick like mules. The spinner stokes th
 head of steam starts **THE EXPRESS** — twenty seconds of double scoring under a two-tone crossing
 bell. Ball save, nudge with a tilt bob that means it, end-of-ball bonus counted out in chimes,
 and the **knocker** at 60,000 — the most satisfying sound a machine ever made about giving you
-something free.
+something free. Complete the bank *twice* and **THE DOUBLEHEADER** dispatches a second locomotive
+under a real horn cluster — two balls with real ball-to-ball physics, targets paying jackpots
+while both run. A soft plunge into the lit lane is a **green board** (5,000), and at game's end
+the glass draws a **match** number — hit it and the knocker pays a free game, 1978-style.
 
 The machine explains itself the way machines did: **printed cards on the apron** — pull up the
 CARDS chip any time.

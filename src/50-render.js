@@ -139,9 +139,29 @@ H.render = (() => {
       const gover = S.mode === 'over' || S.mode === 'attract';
       cx.fillStyle = gover ? '#ffb84d' : 'rgba(255,184,77,.16)';
       cx.fillText('GAME OVER', 226, 156);
+      /* the match: a tens digit drawn in the glass at game's end */
+      if (S.matchNum !== null && gover) {
+        const hit = (S.flash.get('match') || 0) > t;
+        cx.font = 'small-caps 700 11px Georgia, serif';
+        cx.fillStyle = hit ? '#fff3d8' : 'rgba(255,184,77,.6)';
+        cx.fillText(`match ${String(S.matchNum).padStart(2, '0')}${hit ? ' · FREE GAME' : ''}`, 226, 82);
+      }
       if (S.flash.get('tilt') > t || S.tilted) {
         cx.fillStyle = '#e05545';
         cx.fillText('TILT', 226, 84);
+      }
+      /* the locomotive works when the machine does: steam while the ball is
+         live, a hard plume during THE EXPRESS or the Doubleheader */
+      if (!rm && (S.mode === 'play' || S.mode === 'serve')) {
+        const hard = H.rules.express() || S.doubleheader;
+        const rate = hard ? 260 : 620;
+        for (let k = 0; k < 3; k++) {
+          const p = ((t / rate) + k / 3) % 1;
+          const px2 = 38 - p * 16 - k * 3;
+          const py2 = 44 - p * 26;
+          cx.fillStyle = `rgba(242,234,214,${(1 - p) * (hard ? .8 : .45)})`;
+          cx.beginPath(); cx.arc(px2, py2, 2 + p * (hard ? 6 : 4), 0, H.TAU); cx.fill();
+        }
       }
       cx.restore();
     }
@@ -216,28 +236,28 @@ H.render = (() => {
     /* flippers */
     for (const f of GEO.flippers) drawFlipper(f);
 
-    /* the ball (with a chrome smear when it outruns the frame rate) */
-    const b = H.phys.ball;
-    if (b.active || S.mode === 'serve') {
-      const R = H.phys.R;
-      if (draw._bx !== undefined && b.active && !rm) {
-        const dx = b.x - draw._bx, dy = b.y - draw._by;
-        const dist = Math.hypot(dx, dy);
+    /* the balls (with a chrome smear when one outruns the frame rate) */
+    const R = H.phys.R;
+    for (const b of H.phys.balls) {
+      const show = b.active || (b === H.phys.ball && S.mode === 'serve');
+      if (!show) { b._lx = undefined; continue; }
+      if (b._lx !== undefined && b.active && !rm) {
+        const dist = Math.hypot(b.x - b._lx, b.y - b._ly);
         if (dist > R * 1.6 && dist < 90) {
-          const g = cx.createLinearGradient(draw._bx, draw._by, b.x, b.y);
+          const g = cx.createLinearGradient(b._lx, b._ly, b.x, b.y);
           g.addColorStop(0, 'rgba(207,212,218,0)');
           g.addColorStop(1, 'rgba(207,212,218,.4)');
           cx.strokeStyle = g;
           cx.lineCap = 'round';
           cx.lineWidth = R * 1.5;
-          cx.beginPath(); cx.moveTo(draw._bx, draw._by); cx.lineTo(b.x, b.y); cx.stroke();
+          cx.beginPath(); cx.moveTo(b._lx, b._ly); cx.lineTo(b.x, b.y); cx.stroke();
         }
       }
-      draw._bx = b.x; draw._by = b.y;
+      b._lx = b.x; b._ly = b.y;
       cx.fillStyle = 'rgba(0,0,0,.3)';
       cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, R, R * .75, 0, 0, H.TAU); cx.fill();
       if (ballSprite) cx.drawImage(ballSprite, b.x - ballSprite.width / 2 / s, b.y - ballSprite.height / 2 / s, ballSprite.width / s, ballSprite.height / s);
-    } else { draw._bx = undefined; }
+    }
 
     /* bonus countdown: the units drain visibly */
     if (S.bonusAnim) {

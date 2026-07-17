@@ -131,6 +131,35 @@ H.snd = (() => {
       snap(when, 1.6);
       thump(180, when + 0.01, 1.2, 0.05);
     },
+    /* two steel balls meeting: a bright dry knock */
+    clank() {
+      if (!ok()) return;
+      const when = now();
+      thump(900, when, 0.5, 0.015);
+      snap(when, 0.5);
+    },
+    /* the locomotive horn: a dissonant cluster, like the real ones —
+       it announces THE DOUBLEHEADER */
+    horn() {
+      if (!ok()) return;
+      const when = now();
+      for (const f of [311.1, 370, 466.2]) {          /* Eb F# Bb */
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(f, when);
+        o.frequency.setValueAtTime(f, when + 1.0);
+        o.frequency.exponentialRampToValueAtTime(f * 0.94, when + 1.35);
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 1400; lp.Q.value = 0.6;
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.085, when + 0.06);
+        g.gain.setValueAtTime(0.085, when + 1.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 1.4);
+        o.connect(lp).connect(g).connect(master);
+        o.start(when); o.stop(when + 1.45);
+      }
+    },
     startup() { if (ok()) { bar(CHIMES[0], now(), .9); bar(CHIMES[2], now() + 0.16, .9, .7); } },
     gameOver() { if (ok()) { bar(CHIMES[2], now(), .9); bar(CHIMES[1], now() + 0.18, .9); bar(CHIMES[0], now() + 0.36, 1, 1.1); } },
     /* the crossing bell: two-tone, rings through the whole EXPRESS —
