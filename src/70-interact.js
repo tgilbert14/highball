@@ -71,6 +71,21 @@
   plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
   addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
 
+  /* ---------- touch nudge: a quick flick across the glass shoves the table ---------- */
+  const pf = document.getElementById('pf');
+  let flick = null;
+  pf.addEventListener('pointerdown', (e) => { flick = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  pf.addEventListener('pointerup', (e) => {
+    if (!flick) return;
+    const dt = performance.now() - flick.t;
+    const dx = e.clientX - flick.x, dy = e.clientY - flick.y;
+    flick = null;
+    if (dt > 260 || Math.hypot(dx, dy) < 34) return;
+    /* the tilt bob judges touch players too */
+    if (Math.abs(dx) > Math.abs(dy)) H.phys.nudge(Math.sign(dx) * 150, -60);
+    else if (dy < 0) H.phys.nudge(0, -170);
+  });
+
   /* ---------- the cards: a real dialog, focus held and returned ---------- */
   let cardsReturnFocus = null;
   function showCards(open, stealFocus = true) {
@@ -88,6 +103,7 @@
   cards.addEventListener('keydown', (e) => {
     if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
   });
+  cards.addEventListener('pointerdown', (e) => { if (e.target === cards) showCards(false); }); /* tap the felt to play */
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;

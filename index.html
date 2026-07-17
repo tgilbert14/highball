@@ -182,11 +182,12 @@ a.skip:focus-visible {
 .cards {
   position: fixed; inset: 0; z-index: 40;
   display: grid; place-items: center;
-  align-content: center;
+  align-content: safe center;
   gap: 14px;
   background: rgba(10,6,4,.72);
   backdrop-filter: blur(3px);
   padding: 4vmin;
+  overflow: auto; /* short viewports scroll the cards, never clip them */
 }
 .cards .card {
   width: min(430px, 92vw);
@@ -427,7 +428,8 @@ H.geo = (() => {
       prev = p;
     }
     segs.push(seg(76, 210, 76, 420, 'guide'));            /* channel wall continues down */
-    segs.push(seg(76, 420, 96, 470, 'guide'));            /* and flares open */
+    segs.push(seg(76, 420, 96, 470, 'guide'));            /* and flares open... */
+    segs.push(seg(96, 470, 132, 516, 'guide'));           /* ...aiming the orbit at the sling, not the outlane */
   }
 
   /* top rollover lane guides (three lanes between four fingers) */
@@ -447,11 +449,11 @@ H.geo = (() => {
 
   /* in/outlane guides + the floors that feed the flippers */
   segs.push(seg(54, 690, 54, 806));                       /* left outlane guide */
-  segs.push(seg(54, 806, 142, 846, 'floor'));             /* left inlane floor */
-  segs.push(seg(92, 762, 146, 840));                      /* left sling wall down to the flipper */
+  segs.push(seg(54, 806, 132, 842, 'floor'));             /* left inlane floor spills onto the flipper */
+  segs.push(seg(92, 762, 116, 800));                      /* the sling's skirt ends high: the mouth stays open */
   segs.push(seg(366, 690, 366, 806));                     /* right outlane guide */
-  segs.push(seg(366, 806, 308, 846, 'floor'));            /* right inlane floor */
-  segs.push(seg(358, 762, 304, 840));                     /* right sling wall */
+  segs.push(seg(366, 806, 318, 842, 'floor'));            /* right inlane floor spills onto the flipper */
+  segs.push(seg(358, 762, 334, 800));                     /* right sling skirt, mouth open */
 
   /* the R·A·I·L drop bank: four targets on the right, facing the field */
   const targets = [
@@ -483,9 +485,11 @@ H.geo = (() => {
   ];
 
   /* flippers: pivot, length, capsule radius, rest/stroke angles (radians) */
+  /* tip-to-tip EDGE clearance must beat the ball: a center drain has to be
+     geometrically possible or a dead ball can bridge the tips forever */
   const flippers = [
-    { pivot: [146, 844], len: 68, r: 9.5, rest: 0.46, stroke: -0.42, side: 1, a: 0.46, va: 0 },
-    { pivot: [304, 844], len: 68, r: 9.5, rest: Math.PI - 0.46, stroke: Math.PI + 0.42, side: -1, a: Math.PI - 0.46, va: 0 },
+    { pivot: [140, 844], len: 68, r: 9.5, rest: 0.46, stroke: -0.42, side: 1, a: 0.46, va: 0 },
+    { pivot: [310, 844], len: 68, r: 9.5, rest: Math.PI - 0.46, stroke: Math.PI + 0.42, side: -1, a: Math.PI - 0.46, va: 0 },
   ];
 
   /* the spinner: lives in the left orbit channel */
@@ -915,13 +919,19 @@ H.phys = (() => {
     }
 
     /* anti-wedge watchdog: a ball resting anywhere that isn't a flipper
-       cradle gets a whisper of a shake — no table is perfect, ours admits it */
+       cradle gets a whisper of a shake — no table is perfect, ours admits it.
+       The one non-cradle rest below the line is the tip-bridge over the
+       drain: there, gravity gets the nudge, and the ball goes home. */
     const sp = Math.abs(ball.vx) + Math.abs(ball.vy);
-    if (sp < 9 && ball.y < 820) stillFor += DT; else stillFor = 0;
+    const bridged = ball.x > 195 && ball.x < 255 && ball.y > 845;
+    if (sp < 9 && (ball.y < 820 || bridged)) stillFor += DT; else stillFor = 0;
     if (stillFor > 2.2) {
       stillFor = 0;
-      ball.vx += (ball.x > 226 ? -1 : 1) * 60;
-      ball.vy -= 90;
+      if (bridged) { ball.vy += 150; }
+      else {
+        ball.vx += (ball.x > 226 ? -1 : 1) * 60;
+        ball.vy -= 90;
+      }
     }
   }
   let stillFor = 0;
@@ -1329,7 +1339,7 @@ H.render = (() => {
     }
   }
   function glassNumber(n, cxr, cyr, dw, dh, count) {
-    const str = String(Math.min(n, 10 ** count - 1)).padStart(count, '0');
+    const str = String(n % 10 ** count).padStart(count, '0'); /* a 1978 glass ROLLS OVER */
     const gap = dw * 0.45;
     const total = count * dw + (count - 1) * gap;
     for (let i = 0; i < count; i++) {
@@ -1492,10 +1502,12 @@ H.render = (() => {
     /* game over is a still machine: draw a few settle frames, then park */
     if (S.mode === 'over' && !H.phys.ball.active) {
       if (quiet++ > 8) { H.render.parked = true; return false; }
-    } else if (rm && S.mode === 'attract') {
-      /* reduced-motion attract: steady lamps at a gentle 2Hz */
-      if (now - (loop._rmT || 0) < 500) return;
-      loop._rmT = now;
+    } else if (S.mode === 'attract') {
+      /* nothing in attract changes faster than the lamp chase: repaint at
+         chase cadence (or a gentle 2Hz under reduced motion), not 60fps */
+      const every = rm ? 500 : 100;
+      if (now - (loop._atT || 0) < every) return;
+      loop._atT = now;
     } else quiet = 0;
     draw(now);
   }
@@ -1558,13 +1570,14 @@ H.snd = (() => {
   function arm() {
     if (!enabled) return;
     build();
+    if (!ctx) return; /* a browser with no AudioContext plays a silent table */
     if (ctx.state !== 'running') ctx.resume().then(reflect).catch(reflect);
     else reflect();
   }
   function toggle() {
     enabled = !enabled;
     H.store.set('sound', enabled);
-    if (enabled) { build(); ctx.resume().then(reflect).catch(reflect); H.say('Sound on.'); }
+    if (enabled) { build(); if (ctx) ctx.resume().then(reflect).catch(reflect); H.say('Sound on.'); }
     else { if (ctx) ctx.suspend(); reflect(); H.say('Sound off.'); }
   }
   if (chip) chip.addEventListener('click', toggle);
@@ -1743,6 +1756,21 @@ H.snd = (() => {
   plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
   addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
 
+  /* ---------- touch nudge: a quick flick across the glass shoves the table ---------- */
+  const pf = document.getElementById('pf');
+  let flick = null;
+  pf.addEventListener('pointerdown', (e) => { flick = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  pf.addEventListener('pointerup', (e) => {
+    if (!flick) return;
+    const dt = performance.now() - flick.t;
+    const dx = e.clientX - flick.x, dy = e.clientY - flick.y;
+    flick = null;
+    if (dt > 260 || Math.hypot(dx, dy) < 34) return;
+    /* the tilt bob judges touch players too */
+    if (Math.abs(dx) > Math.abs(dy)) H.phys.nudge(Math.sign(dx) * 150, -60);
+    else if (dy < 0) H.phys.nudge(0, -170);
+  });
+
   /* ---------- the cards: a real dialog, focus held and returned ---------- */
   let cardsReturnFocus = null;
   function showCards(open, stealFocus = true) {
@@ -1760,6 +1788,7 @@ H.snd = (() => {
   cards.addEventListener('keydown', (e) => {
     if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
   });
+  cards.addEventListener('pointerdown', (e) => { if (e.target === cards) showCards(false); }); /* tap the felt to play */
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;

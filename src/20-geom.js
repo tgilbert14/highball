@@ -42,7 +42,8 @@ H.geo = (() => {
       prev = p;
     }
     segs.push(seg(76, 210, 76, 420, 'guide'));            /* channel wall continues down */
-    segs.push(seg(76, 420, 96, 470, 'guide'));            /* and flares open */
+    segs.push(seg(76, 420, 96, 470, 'guide'));            /* and flares open... */
+    segs.push(seg(96, 470, 132, 516, 'guide'));           /* ...aiming the orbit at the sling, not the outlane */
   }
 
   /* top rollover lane guides (three lanes between four fingers) */
@@ -62,11 +63,11 @@ H.geo = (() => {
 
   /* in/outlane guides + the floors that feed the flippers */
   segs.push(seg(54, 690, 54, 806));                       /* left outlane guide */
-  segs.push(seg(54, 806, 142, 846, 'floor'));             /* left inlane floor */
-  segs.push(seg(92, 762, 146, 840));                      /* left sling wall down to the flipper */
+  segs.push(seg(54, 806, 132, 842, 'floor'));             /* left inlane floor spills onto the flipper */
+  segs.push(seg(92, 762, 116, 800));                      /* the sling's skirt ends high: the mouth stays open */
   segs.push(seg(366, 690, 366, 806));                     /* right outlane guide */
-  segs.push(seg(366, 806, 308, 846, 'floor'));            /* right inlane floor */
-  segs.push(seg(358, 762, 304, 840));                     /* right sling wall */
+  segs.push(seg(366, 806, 318, 842, 'floor'));            /* right inlane floor spills onto the flipper */
+  segs.push(seg(358, 762, 334, 800));                     /* right sling skirt, mouth open */
 
   /* the R·A·I·L drop bank: four targets on the right, facing the field */
   const targets = [
@@ -98,9 +99,11 @@ H.geo = (() => {
   ];
 
   /* flippers: pivot, length, capsule radius, rest/stroke angles (radians) */
+  /* tip-to-tip EDGE clearance must beat the ball: a center drain has to be
+     geometrically possible or a dead ball can bridge the tips forever */
   const flippers = [
-    { pivot: [146, 844], len: 68, r: 9.5, rest: 0.46, stroke: -0.42, side: 1, a: 0.46, va: 0 },
-    { pivot: [304, 844], len: 68, r: 9.5, rest: Math.PI - 0.46, stroke: Math.PI + 0.42, side: -1, a: Math.PI - 0.46, va: 0 },
+    { pivot: [140, 844], len: 68, r: 9.5, rest: 0.46, stroke: -0.42, side: 1, a: 0.46, va: 0 },
+    { pivot: [310, 844], len: 68, r: 9.5, rest: Math.PI - 0.46, stroke: Math.PI + 0.42, side: -1, a: Math.PI - 0.46, va: 0 },
   ];
 
   /* the spinner: lives in the left orbit channel */

@@ -138,11 +138,12 @@ a.skip:focus-visible {
 .cards {
   position: fixed; inset: 0; z-index: 40;
   display: grid; place-items: center;
-  align-content: center;
+  align-content: safe center;
   gap: 14px;
   background: rgba(10,6,4,.72);
   backdrop-filter: blur(3px);
   padding: 4vmin;
+  overflow: auto; /* short viewports scroll the cards, never clip them */
 }
 .cards .card {
   width: min(430px, 92vw);

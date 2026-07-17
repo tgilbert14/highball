@@ -204,13 +204,19 @@ H.phys = (() => {
     }
 
     /* anti-wedge watchdog: a ball resting anywhere that isn't a flipper
-       cradle gets a whisper of a shake — no table is perfect, ours admits it */
+       cradle gets a whisper of a shake — no table is perfect, ours admits it.
+       The one non-cradle rest below the line is the tip-bridge over the
+       drain: there, gravity gets the nudge, and the ball goes home. */
     const sp = Math.abs(ball.vx) + Math.abs(ball.vy);
-    if (sp < 9 && ball.y < 820) stillFor += DT; else stillFor = 0;
+    const bridged = ball.x > 195 && ball.x < 255 && ball.y > 845;
+    if (sp < 9 && (ball.y < 820 || bridged)) stillFor += DT; else stillFor = 0;
     if (stillFor > 2.2) {
       stillFor = 0;
-      ball.vx += (ball.x > 226 ? -1 : 1) * 60;
-      ball.vy -= 90;
+      if (bridged) { ball.vy += 150; }
+      else {
+        ball.vx += (ball.x > 226 ? -1 : 1) * 60;
+        ball.vy -= 90;
+      }
     }
   }
   let stillFor = 0;

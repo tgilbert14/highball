@@ -97,7 +97,7 @@ H.render = (() => {
     }
   }
   function glassNumber(n, cxr, cyr, dw, dh, count) {
-    const str = String(Math.min(n, 10 ** count - 1)).padStart(count, '0');
+    const str = String(n % 10 ** count).padStart(count, '0'); /* a 1978 glass ROLLS OVER */
     const gap = dw * 0.45;
     const total = count * dw + (count - 1) * gap;
     for (let i = 0; i < count; i++) {
@@ -260,10 +260,12 @@ H.render = (() => {
     /* game over is a still machine: draw a few settle frames, then park */
     if (S.mode === 'over' && !H.phys.ball.active) {
       if (quiet++ > 8) { H.render.parked = true; return false; }
-    } else if (rm && S.mode === 'attract') {
-      /* reduced-motion attract: steady lamps at a gentle 2Hz */
-      if (now - (loop._rmT || 0) < 500) return;
-      loop._rmT = now;
+    } else if (S.mode === 'attract') {
+      /* nothing in attract changes faster than the lamp chase: repaint at
+         chase cadence (or a gentle 2Hz under reduced motion), not 60fps */
+      const every = rm ? 500 : 100;
+      if (now - (loop._atT || 0) < every) return;
+      loop._atT = now;
     } else quiet = 0;
     draw(now);
   }

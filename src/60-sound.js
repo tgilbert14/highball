@@ -41,13 +41,14 @@ H.snd = (() => {
   function arm() {
     if (!enabled) return;
     build();
+    if (!ctx) return; /* a browser with no AudioContext plays a silent table */
     if (ctx.state !== 'running') ctx.resume().then(reflect).catch(reflect);
     else reflect();
   }
   function toggle() {
     enabled = !enabled;
     H.store.set('sound', enabled);
-    if (enabled) { build(); ctx.resume().then(reflect).catch(reflect); H.say('Sound on.'); }
+    if (enabled) { build(); if (ctx) ctx.resume().then(reflect).catch(reflect); H.say('Sound on.'); }
     else { if (ctx) ctx.suspend(); reflect(); H.say('Sound off.'); }
   }
   if (chip) chip.addEventListener('click', toggle);
