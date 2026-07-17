@@ -134,19 +134,37 @@ a.skip:focus-visible {
 .plunge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .plunge.pulled { transform: translateY(14%); }
 
-/* ---- the apron cards (the machine explains itself, like machines did) ---- */
+/* ---- the apron cards: DOCKED beside the machine, never over it ----
+   The table stays lit and playable while you read; start a game or pull
+   the plunger and the cards tuck themselves away. */
 .cards {
-  position: fixed; inset: 0; z-index: 40;
-  display: grid; place-items: center;
-  align-content: safe center;
-  gap: 14px;
-  background: rgba(10,6,4,.72);
-  backdrop-filter: blur(3px);
-  padding: 4vmin;
-  overflow: auto; /* short viewports scroll the cards, never clip them */
+  position: fixed; z-index: 35;
+  left: 18px; top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 12px;
+  max-height: min(84vh, 700px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.cards .card { animation: cardIn .45s cubic-bezier(.2,.9,.25,1); }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateX(-26px) rotate(-.4deg); }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cards .card { animation: none; }
+}
+@media (max-width: 900px) {
+  .cards {
+    left: 8px; right: 8px; top: auto; bottom: 52px;
+    transform: none;
+    max-height: 48vh; /* the playfield stays in view above the cards */
+  }
 }
 .cards .card {
-  width: min(430px, 92vw);
+  width: min(310px, calc(100vw - 24px));
   background: linear-gradient(175deg, #f2ead6, #e2d5b8);
   color: #33291d;
   border-radius: 4px;
@@ -160,7 +178,7 @@ a.skip:focus-visible {
 .cards .card + .card { transform: rotate(.5deg); }
 .cards h2 {
   font-variant: small-caps;
-  font-size: 15px; letter-spacing: .18em;
+  font-size: 13.5px; letter-spacing: .16em;
   color: #8d2a22;
   border-bottom: 1px solid #c8b795;
   padding-bottom: 6px; margin-bottom: 8px;
@@ -168,7 +186,7 @@ a.skip:focus-visible {
 }
 .cards ol { list-style: none; }
 .cards li {
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.55;
   padding: 2px 0;
 }

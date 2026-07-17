@@ -178,19 +178,37 @@ a.skip:focus-visible {
 .plunge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
 .plunge.pulled { transform: translateY(14%); }
 
-/* ---- the apron cards (the machine explains itself, like machines did) ---- */
+/* ---- the apron cards: DOCKED beside the machine, never over it ----
+   The table stays lit and playable while you read; start a game or pull
+   the plunger and the cards tuck themselves away. */
 .cards {
-  position: fixed; inset: 0; z-index: 40;
-  display: grid; place-items: center;
-  align-content: safe center;
-  gap: 14px;
-  background: rgba(10,6,4,.72);
-  backdrop-filter: blur(3px);
-  padding: 4vmin;
-  overflow: auto; /* short viewports scroll the cards, never clip them */
+  position: fixed; z-index: 35;
+  left: 18px; top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 12px;
+  max-height: min(84vh, 700px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.cards .card { animation: cardIn .45s cubic-bezier(.2,.9,.25,1); }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateX(-26px) rotate(-.4deg); }
+  to   { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cards .card { animation: none; }
+}
+@media (max-width: 900px) {
+  .cards {
+    left: 8px; right: 8px; top: auto; bottom: 52px;
+    transform: none;
+    max-height: 48vh; /* the playfield stays in view above the cards */
+  }
 }
 .cards .card {
-  width: min(430px, 92vw);
+  width: min(310px, calc(100vw - 24px));
   background: linear-gradient(175deg, #f2ead6, #e2d5b8);
   color: #33291d;
   border-radius: 4px;
@@ -204,7 +222,7 @@ a.skip:focus-visible {
 .cards .card + .card { transform: rotate(.5deg); }
 .cards h2 {
   font-variant: small-caps;
-  font-size: 15px; letter-spacing: .18em;
+  font-size: 13.5px; letter-spacing: .16em;
   color: #8d2a22;
   border-bottom: 1px solid #c8b795;
   padding-bottom: 6px; margin-bottom: 8px;
@@ -212,7 +230,7 @@ a.skip:focus-visible {
 }
 .cards ol { list-style: none; }
 .cards li {
-  font-size: 13.5px;
+  font-size: 12px;
   line-height: 1.55;
   padding: 2px 0;
 }
@@ -301,7 +319,7 @@ body.arriving .masthead, body.arriving .deck { opacity: 0; }
     <button id="sound-toggle" disabled aria-pressed="false">Sound</button>
   </nav>
 
-  <section class="cards" id="cards" role="dialog" aria-modal="true" aria-label="Apron cards" hidden>
+  <section class="cards" id="cards" role="complementary" aria-label="Apron cards" hidden>
     <div class="card">
       <h2>Highball · Instructions</h2>
       <ol>
@@ -1817,6 +1835,7 @@ H.snd = (() => {
   /* ---------- flippers ---------- */
   function setFlip(ix, down) {
     const f = GEO.flippers[ix];
+    if (down && !cards.hidden && cardsAuto) showCards(false, false); /* flipping means reading is over */
     if (H.rules.S.tilted) { f.pressed = false; return; }
     if (down && !f.pressed) H.rules.laneChange();
     f.pressed = down;
@@ -1844,6 +1863,7 @@ H.snd = (() => {
   let pullT0 = null;
   function pullStart(e) {
     if (e) e.preventDefault();
+    if (!cards.hidden) showCards(false, false); /* playing IS closing the cards */
     if (pullT0 !== null) return;
     if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { H.rules.start(); }
     if (!ballAtPlunger()) return;
@@ -1884,24 +1904,23 @@ H.snd = (() => {
     else if (dy < 0) H.phys.nudge(0, -170);
   });
 
-  /* ---------- the cards: a real dialog, focus held and returned ---------- */
-  let cardsReturnFocus = null;
+  /* ---------- the cards: DOCKED beside the table, never over it ----------
+     Non-modal: the machine stays playable while you read. Start a game or
+     pull the plunger and the cards tuck themselves away. */
+  let cardsReturnFocus = null, cardsAuto = false;
   function showCards(open, stealFocus = true) {
     cards.hidden = !open;
     cardsBtn.setAttribute('aria-expanded', String(open));
+    cardsAuto = open && !stealFocus;
     if (open) {
       cardsReturnFocus = document.activeElement;
       if (stealFocus) cardsClose.focus();
-      H.say('Instruction cards are open. Escape, or the Play button, closes them.');
-    } else if (cardsReturnFocus && cardsReturnFocus.focus) {
-      cardsReturnFocus.focus();
+      H.say('Instruction cards are open beside the table. Escape closes them; playing closes them too.');
+    } else {
+      if (stealFocus && cardsReturnFocus && cardsReturnFocus.focus) cardsReturnFocus.focus();
       cardsReturnFocus = null;
     }
   }
-  cards.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
-  });
-  cards.addEventListener('pointerdown', (e) => { if (e.target === cards) showCards(false); }); /* tap the felt to play */
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;

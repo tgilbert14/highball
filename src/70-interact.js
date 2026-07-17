@@ -19,6 +19,7 @@
   /* ---------- flippers ---------- */
   function setFlip(ix, down) {
     const f = GEO.flippers[ix];
+    if (down && !cards.hidden && cardsAuto) showCards(false, false); /* flipping means reading is over */
     if (H.rules.S.tilted) { f.pressed = false; return; }
     if (down && !f.pressed) H.rules.laneChange();
     f.pressed = down;
@@ -46,6 +47,7 @@
   let pullT0 = null;
   function pullStart(e) {
     if (e) e.preventDefault();
+    if (!cards.hidden) showCards(false, false); /* playing IS closing the cards */
     if (pullT0 !== null) return;
     if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { H.rules.start(); }
     if (!ballAtPlunger()) return;
@@ -86,24 +88,23 @@
     else if (dy < 0) H.phys.nudge(0, -170);
   });
 
-  /* ---------- the cards: a real dialog, focus held and returned ---------- */
-  let cardsReturnFocus = null;
+  /* ---------- the cards: DOCKED beside the table, never over it ----------
+     Non-modal: the machine stays playable while you read. Start a game or
+     pull the plunger and the cards tuck themselves away. */
+  let cardsReturnFocus = null, cardsAuto = false;
   function showCards(open, stealFocus = true) {
     cards.hidden = !open;
     cardsBtn.setAttribute('aria-expanded', String(open));
+    cardsAuto = open && !stealFocus;
     if (open) {
       cardsReturnFocus = document.activeElement;
       if (stealFocus) cardsClose.focus();
-      H.say('Instruction cards are open. Escape, or the Play button, closes them.');
-    } else if (cardsReturnFocus && cardsReturnFocus.focus) {
-      cardsReturnFocus.focus();
+      H.say('Instruction cards are open beside the table. Escape closes them; playing closes them too.');
+    } else {
+      if (stealFocus && cardsReturnFocus && cardsReturnFocus.focus) cardsReturnFocus.focus();
       cardsReturnFocus = null;
     }
   }
-  cards.addEventListener('keydown', (e) => {
-    if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
-  });
-  cards.addEventListener('pointerdown', (e) => { if (e.target === cards) showCards(false); }); /* tap the felt to play */
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;
