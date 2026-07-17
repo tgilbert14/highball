@@ -83,7 +83,7 @@ a.skip:focus-visible {
 .masthead .eyebrow {
   font-family: var(--mono);
   font-size: 10px; letter-spacing: .34em;
-  color: #7a6a55;
+  color: #a4977f; /* reads at 4.5:1 on the room */
   text-transform: uppercase;
   margin-bottom: 6px;
 }
@@ -134,8 +134,8 @@ a.skip:focus-visible {
 }
 .flip-zone.left { left: 0; }
 .flip-zone.right { right: 0; }
-@media (pointer: coarse) {
-  .flip-zone { display: block; }
+@media (any-pointer: coarse) {
+  .flip-zone { display: block; } /* touch laptops get touch flippers too */
 }
 .flip-zone:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
 
@@ -160,11 +160,11 @@ a.skip:focus-visible {
 .deck button[aria-pressed="true"]::before { content: '\25CF\2002'; font-size: 7px; vertical-align: 2px; }
 .deck button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* the plunger: a real knob over the shooter lane */
+/* the plunger: a real knob hanging below the lane, the ball rests on its tip */
 .plunge {
   position: absolute;
-  right: 0.2%; bottom: 1%;
-  width: 8.5%; height: 7%;
+  right: 0.2%; bottom: -2%;
+  width: 8.5%; height: 5.6%;
   border: 0; cursor: grab;
   border-radius: 40% 40% 46% 46%;
   background:
@@ -262,6 +262,8 @@ body.arriving .masthead, body.arriving .deck { opacity: 0; }
 @media (forced-colors: active) {
   .deck button { border: 1px solid ButtonText; }
   .deck button[aria-pressed="true"] { border: 3px double Highlight; forced-color-adjust: none; color: Highlight; }
+  .plunge { border: 3px solid ButtonText; background: ButtonFace; }
+  .flip-zone { border: 1px solid ButtonText; }
 }
 
 @media (max-width: 560px) {
@@ -298,7 +300,7 @@ body.arriving .masthead, body.arriving .deck { opacity: 0; }
     <button id="sound-toggle" disabled aria-pressed="false">Sound</button>
   </nav>
 
-  <section class="cards" id="cards" aria-label="Apron cards" hidden>
+  <section class="cards" id="cards" role="dialog" aria-modal="true" aria-label="Apron cards" hidden>
     <div class="card">
       <h2>Highball · Instructions</h2>
       <ol>
@@ -438,8 +440,8 @@ H.geo = (() => {
 
   /* slingshots: the diagonal face kicks */
   const slings = [
-    { face: seg(120, 750, 92, 688, 'sling'), back: [seg(92, 688, 92, 762), seg(92, 762, 120, 750)], nx: 1, ny: -0.45, cx: 101, cy: 733 },
-    { face: seg(330, 750, 358, 688, 'sling'), back: [seg(358, 688, 358, 762), seg(358, 762, 330, 750)], nx: -1, ny: -0.45, cx: 349, cy: 733 },
+    { face: seg(120, 750, 92, 688, 'sling'), back: [seg(92, 688, 92, 762, 'slingback'), seg(92, 762, 120, 750, 'slingback')], nx: 1, ny: -0.45, cx: 101, cy: 733 },
+    { face: seg(330, 750, 358, 688, 'sling'), back: [seg(358, 688, 358, 762, 'slingback'), seg(358, 762, 330, 750, 'slingback')], nx: -1, ny: -0.45, cx: 349, cy: 733 },
   ];
   for (const s of slings) segs.push(s.face, ...s.back);
 
@@ -458,6 +460,9 @@ H.geo = (() => {
     { id: 2, letter: 'I', seg: seg(382, 492, 382, 524, 'target'), up: true },
     { id: 3, letter: 'L', seg: seg(382, 532, 382, 564, 'target'), up: true },
   ];
+  /* cap the channel behind the bank: no pushout chain may sneak in there */
+  segs.push(seg(382, 404, 402, 404));
+  segs.push(seg(382, 572, 402, 572));
 
   /* one-way gate at the shooter lane top: playfield side bounces, lane side passes */
   const gate = seg(402, 196, 434, 178, 'gate');
@@ -492,7 +497,7 @@ H.geo = (() => {
     bonus: [{ x: 226, y: 560, r: 10, label: '2×' }, { x: 226, y: 596, r: 10, label: '3×' }, { x: 226, y: 632, r: 10, label: '5×' }],
     express: { x: 226, y: 448, r: 15 },
     shootAgain: { x: 226, y: 812, r: 10 },
-    rail: targets.map((t, i) => ({ x: 356, y: 428 + i * 40, r: 7 })),
+    rail: targets.map((t, i) => ({ x: 328, y: 428 + i * 40, r: 7 })), /* lamps sit left of the letters */
   };
 
   /* ---------- the art ---------- */
@@ -601,6 +606,14 @@ H.geo = (() => {
     ctx.fillStyle = 'rgba(38,34,28,.62)';
     ctx.fillText('shoot again', 226, 840);
     ctx.fillText('bonus', 226, 528);
+    /* the multiplier values print beside their lenses, like 1978 did */
+    ctx.font = 'small-caps 600 13px Georgia, serif';
+    ctx.fillStyle = 'rgba(141,42,34,.8)';
+    ctx.textAlign = 'left';
+    ctx.fillText('2×', 244, 565);
+    ctx.fillText('3×', 244, 601);
+    ctx.fillText('5×', 244, 637);
+    ctx.textAlign = 'center';
 
     /* wood rails outside the field */
     const wood = ctx.createLinearGradient(0, 0, 18, 0);
@@ -688,7 +701,7 @@ H.geo = (() => {
     ctx.strokeRect(96, 140, 60, 20); ctx.strokeRect(296, 140, 60, 20);
     ctx.fillStyle = '#e8c98f';
     ctx.font = 'small-caps 10px Georgia, serif';
-    ctx.fillText('ball', 126, 136); ctx.fillText('best', 326, 136);
+    ctx.fillText('ball', 126, 136); ctx.fillText('best ×1000', 326, 136);
     ctx.restore();
   }
 
@@ -813,7 +826,7 @@ H.phys = (() => {
 
     /* walls + guides (+ the one-way gate: solid only from the playfield side) */
     for (const sg of GEO.segs) {
-      if (sg.kind === 'sling') continue; /* handled with the kick below */
+      if (sg.kind === 'sling' || sg.kind === 'slingback') continue; /* handled with the kick below */
       hitSeg(sg, sg.kind === 'arch' || sg.kind === 'guide' ? 0.42 : 0.5, 0.998);
     }
     {
@@ -887,10 +900,10 @@ H.phys = (() => {
         emit('spinnerEngage', {}, 'spinE', 200);
       }
     }
-    /* in/outlanes */
+    /* in/outlanes: the bands cover the full channels, floors included */
     if (prevY < 820 && ball.y >= 820) {
-      if (ball.x > 54 && ball.x < 100) emit('inlane', { side: 0 }, 'in0', 500);
-      if (ball.x > 350 && ball.x < 366) emit('inlane', { side: 1 }, 'in1', 500);
+      if (ball.x > 54 && ball.x < 128) emit('inlane', { side: 0 }, 'in0', 500);
+      if (ball.x > 314 && ball.x < 366) emit('inlane', { side: 1 }, 'in1', 500);
       if (ball.x < 54) emit('outlane', { side: 0 }, 'out0', 500);
       if (ball.x > 366 && ball.x < 404) emit('outlane', { side: 1 }, 'out1', 500);
     }
@@ -959,7 +972,7 @@ H.phys = (() => {
   function nudge(dx, dy) {
     if (!ball.active) return;
     ball.vx += dx; ball.vy += dy;
-    emit('nudge', {});
+    emit('nudge', {}, 'nudge', 220); /* auto-repeat can't machine-gun the tilt bob */
   }
   function drain() { return events; }
 
@@ -976,6 +989,8 @@ H.rules = (() => {
   const GEO = H.geo;
   const S = {
     mode: 'attract',          /* attract | serve | play | bonus | over */
+    gameId: 0,
+    saveArmed: true,
     score: 0,
     best: H.store.get('best', 0),
     ballNum: 0, BALLS: 3,
@@ -994,9 +1009,19 @@ H.rules = (() => {
   const express = () => now() < S.expressUntil;
   const flash = (key, ms) => S.flash.set(key, now() + (ms || 320));
 
-  function add(points, why) {
-    if (S.tilted) return;
-    S.score += express() ? points * 2 : points;
+  /* hidden tabs don't burn the save window or the Express */
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = now(); }
+    else if (hiddenAt) {
+      const gone = now() - hiddenAt;
+      if (S.saveUntil > hiddenAt) S.saveUntil += gone;
+      if (S.expressUntil > hiddenAt) S.expressUntil += gone;
+      hiddenAt = 0;
+    }
+  });
+
+  function checkReplay() {
     if (!S.replayGiven && S.score >= 60000) {
       S.replayGiven = true;
       S.extraBalls++;
@@ -1006,14 +1031,22 @@ H.rules = (() => {
     }
   }
 
+  function add(points, why) {
+    if (S.tilted) return;
+    S.score += express() ? points * 2 : points;
+    checkReplay();
+  }
+
   function start() {
     if (S.mode !== 'attract' && S.mode !== 'over') return;
+    S.gameId++;
     S.mode = 'serve';
     S.score = 0; S.ballNum = 1;
     S.bonusUnits = 0; S.multIx = 0;
     S.spins = 0; S.expressUntil = 0;
     S.tiltWarn = 0; S.tilted = false;
     S.replayGiven = false; S.extraBalls = 0;
+    S.saveArmed = true;
     for (const t of GEO.targets) t.up = true;
     H.phys.serve();
     H.snd.startup();
@@ -1023,7 +1056,8 @@ H.rules = (() => {
   function launchDone() {
     if (S.mode === 'serve') {
       S.mode = 'play';
-      S.saveUntil = now() + 8000;
+      /* one save per ball: a saved serve doesn't re-arm the window */
+      if (S.saveArmed) { S.saveUntil = now() + 8000; S.saveArmed = false; }
     }
   }
 
@@ -1037,14 +1071,21 @@ H.rules = (() => {
   }
 
   function endOfBall() {
+    S.expressUntil = 0;            /* the Express does not survive the drain */
+    GEO.spinner.vspin = 0;         /* nor does the spinner keep earning */
+    H.snd.quellBell();
     if (S.tilted) { S.tilted = false; S.tiltWarn = 0; nextBall(); return; }
     /* bonus countdown: units x 100 x multiplier, chimed out */
     S.mode = 'bonus';
     const mult = S.MULTS[S.multIx];
     const total = S.bonusUnits;
+    const myGame = S.gameId;
     let counted = 0;
     S.bonusAnim = { left: total, mult };
+    H.say(`Ball over. Bonus: ${total} units times ${mult} — ${(total * 100 * mult).toLocaleString()} points.`);
     const tick = () => {
+      if (S.gameId !== myGame) return;                 /* a new game outranks an old countdown */
+      if (document.hidden) { setTimeout(tick, 300); return; } /* the count waits for you */
       if (counted >= total) {
         S.bonusAnim = null;
         nextBall();
@@ -1053,6 +1094,7 @@ H.rules = (() => {
       counted++;
       S.bonusAnim.left = total - counted;
       S.score += 100 * mult; /* bonus is immune to express, like the real ones */
+      checkReplay();         /* crossing 60,000 on bonus still earns the knocker */
       H.snd.chime(counted % 3);
       setTimeout(tick, 130);
     };
@@ -1061,6 +1103,8 @@ H.rules = (() => {
 
   function nextBall() {
     if (S.score > S.best) { S.best = S.score; H.store.set('best', S.best); }
+    S.bonusUnits = Math.floor(S.bonusUnits / 2); /* half the units carry, like a kind operator */
+    S.saveArmed = true;
     if (S.extraBalls > 0) {
       S.extraBalls--;
       S.mode = 'serve';
@@ -1076,14 +1120,17 @@ H.rules = (() => {
       return;
     }
     S.ballNum++;
-    S.bonusUnits = Math.floor(S.bonusUnits / 2); /* half the units carry, like a kind operator */
     S.mode = 'serve';
     H.phys.serve();
     H.say(`Ball ${['one', 'two', 'three'][S.ballNum - 1]}. Score ${S.score.toLocaleString()}.`);
   }
 
   /* ---------- event pump ---------- */
+  let wasExpress = false;
   function update() {
+    const ex = express();
+    if (wasExpress && !ex) H.say('The Express has left — scoring back to normal.');
+    wasExpress = ex;
     const ev = H.phys.events;
     for (const e of ev) {
       switch (e.type) {
@@ -1119,6 +1166,7 @@ H.rules = (() => {
           break;
         }
         case 'spin': {
+          if (S.mode !== 'play' && S.mode !== 'serve') break; /* a drained ball earns nothing */
           add(50, 'spin');
           S.spins++;
           H.snd.spin();
@@ -1145,6 +1193,7 @@ H.rules = (() => {
         case 'gate':
           break;
         case 'nudge': {
+          if (S.mode !== 'play') break; /* you can't tilt a machine between balls */
           S.tiltWarn++;
           if (S.tiltWarn >= 3 && !S.tilted && S.mode === 'play') {
             S.tilted = true;
@@ -1187,44 +1236,81 @@ H.rules = (() => {
 H.render = (() => {
   const GEO = H.geo;
   const cv = document.getElementById('pf');
-  const cx = cv.getContext('2d');
-  let s = 1, pfSprite = null, bbSprite = null;
+  const cx = cv.getContext('2d', { alpha: false });
+  let s = 1, pfSprite = null, bbSprite = null, ballSprite = null;
+  const glowCache = new Map();
 
   function resize() {
     const r = cv.getBoundingClientRect();
     if (!r.width) return;
     const px = H.DPR();
-    cv.width = Math.round(r.width * px);
-    cv.height = Math.round(r.height * px);
+    const w = Math.round(r.width * px), h = Math.round(r.height * px);
+    if (w === cv.width && h === cv.height && pfSprite) return; /* same glass, same bake */
+    cv.width = w; cv.height = h;
     s = cv.width / GEO.W;
-    pfSprite = document.createElement('canvas');
-    pfSprite.width = cv.width; pfSprite.height = Math.round(GEO.PH * s);
-    GEO.bakePlayfield(pfSprite.getContext('2d'), s);
+    const bbH = Math.round(GEO.BB * s);
     bbSprite = document.createElement('canvas');
-    bbSprite.width = cv.width; bbSprite.height = Math.round(GEO.BB * s);
+    bbSprite.width = cv.width; bbSprite.height = bbH;
     GEO.bakeBackbox(bbSprite.getContext('2d'), s);
+    pfSprite = document.createElement('canvas');
+    pfSprite.width = cv.width; pfSprite.height = cv.height - bbH; /* the two sprites tile exactly */
+    GEO.bakePlayfield(pfSprite.getContext('2d'), s);
+    glowCache.clear();
+    /* the chrome ball, baked once */
+    const R = H.phys.R;
+    ballSprite = document.createElement('canvas');
+    const bd = Math.ceil(R * 2 * s) + 4;
+    ballSprite.width = bd; ballSprite.height = bd;
+    const bctx = ballSprite.getContext('2d');
+    const g = bctx.createRadialGradient(bd / 2 - 4 * s * .8, bd / 2 - 5 * s * .8, 1, bd / 2, bd / 2, R * s);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#cfd4da'); g.addColorStop(1, '#5d646d');
+    bctx.fillStyle = g;
+    bctx.beginPath(); bctx.arc(bd / 2, bd / 2, R * s, 0, H.TAU); bctx.fill();
+    bctx.fillStyle = 'rgba(233,221,196,.5)';
+    bctx.beginPath(); bctx.arc(bd / 2 - 3.5 * s * .8, bd / 2 - 4.5 * s * .8, 3.2 * s, 0, H.TAU); bctx.fill();
     H.ticker.kick();
   }
   addEventListener('resize', () => { clearTimeout(H._rzT); H._rzT = setTimeout(resize, 120); });
 
-  /* ---------- lamps ---------- */
-  function lamp(x, y, r, on, hot) {
+  /* ---------- lamps: gradients rasterized once per (radius, look) ---------- */
+  function glowSprite(r, hot) {
+    const key = Math.round(r) + (hot ? 'h' : 'w');
+    let sp = glowCache.get(key);
+    if (!sp) {
+      const d = Math.ceil(r * 6 * s) + 2;
+      sp = document.createElement('canvas');
+      sp.width = d; sp.height = d;
+      const g2 = sp.getContext('2d');
+      const gr = g2.createRadialGradient(d / 2, d / 2, 0, d / 2, d / 2, r * 3 * s);
+      gr.addColorStop(0, hot ? 'rgba(255,233,184,1)' : 'rgba(255,184,77,.95)');
+      gr.addColorStop(.4, 'rgba(255,184,77,.5)');
+      gr.addColorStop(1, 'rgba(255,184,77,0)');
+      g2.fillStyle = gr;
+      g2.fillRect(0, 0, d, d);
+      g2.fillStyle = hot ? '#fff6e0' : '#ffdf9e';
+      g2.beginPath(); g2.arc(d / 2, d / 2, r * s, 0, H.TAU); g2.fill();
+      g2.strokeStyle = 'rgba(141,42,34,.5)'; g2.lineWidth = 1.2 * s;
+      g2.stroke();
+      glowCache.set(key, sp);
+    }
+    return sp;
+  }
+  function lamp(x, y, r, on, hot, warmth) {
     if (!on) {
-      /* an unlit insert is still a lens in the wood */
+      /* an unlit insert is still a lens in the wood — and a warming one glows */
       cx.fillStyle = 'rgba(38,34,28,.18)';
       cx.beginPath(); cx.arc(x, y, r * .85, 0, H.TAU); cx.fill();
+      if (warmth > 0.03) {
+        cx.save();
+        cx.globalAlpha = warmth * 0.6;
+        const sp = glowSprite(r, false);
+        cx.drawImage(sp, x - sp.width / 2 / s, y - sp.height / 2 / s, sp.width / s, sp.height / s);
+        cx.restore();
+      }
       return;
     }
-    const g = cx.createRadialGradient(x, y, 0, x, y, r * 3);
-    g.addColorStop(0, hot ? 'rgba(255,233,184,1)' : 'rgba(255,184,77,.95)');
-    g.addColorStop(.4, 'rgba(255,184,77,.5)');
-    g.addColorStop(1, 'rgba(255,184,77,0)');
-    cx.fillStyle = g;
-    cx.beginPath(); cx.arc(x, y, r * 3, 0, H.TAU); cx.fill();
-    cx.fillStyle = hot ? '#fff6e0' : '#ffdf9e';
-    cx.beginPath(); cx.arc(x, y, r, 0, H.TAU); cx.fill();
-    cx.strokeStyle = 'rgba(141,42,34,.5)'; cx.lineWidth = 1.2;
-    cx.stroke();
+    const sp = glowSprite(r, !!hot);
+    cx.drawImage(sp, x - sp.width / 2 / s, y - sp.height / 2 / s, sp.width / s, sp.height / s);
   }
 
   /* ---------- seven-segment glass ---------- */
@@ -1270,9 +1356,7 @@ H.render = (() => {
     if (!cv.width || !pfSprite) { resize(); if (!pfSprite) return; }
     const S = H.rules.S;
     const rm = H.rm.matches;
-    cx.clearRect(0, 0, cv.width, cv.height);
-
-    /* backglass */
+    /* opaque context; the two sprites repaint every pixel — no clear needed */
     cx.drawImage(bbSprite, 0, 0);
     {
       cx.save();
@@ -1310,7 +1394,9 @@ H.render = (() => {
     {
       const ex = H.rules.express();
       const strobe = ex && !rm ? Math.floor(t / 140) % 2 === 0 : ex;
-      lamp(ins.express.x, ins.express.y, ins.express.r, strobe || F('express') && rm || chase === 6, true);
+      /* the boiler warms visibly: the insert glows with spinner progress */
+      const warmth = ex ? 0 : S.spins / S.SPINS_FOR_EXPRESS;
+      lamp(ins.express.x, ins.express.y, ins.express.r, strobe || F('express') && rm || chase === 6, true, warmth);
     }
     lamp(ins.shootAgain.x, ins.shootAgain.y, ins.shootAgain.r,
       (S.mode === 'play' && performance.now() < S.saveUntil) || F('shootAgain') || chase === 7, F('shootAgain'));
@@ -1362,19 +1448,28 @@ H.render = (() => {
     /* flippers */
     for (const f of GEO.flippers) drawFlipper(f);
 
-    /* the ball */
+    /* the ball (with a chrome smear when it outruns the frame rate) */
     const b = H.phys.ball;
     if (b.active || S.mode === 'serve') {
+      const R = H.phys.R;
+      if (draw._bx !== undefined && b.active && !rm) {
+        const dx = b.x - draw._bx, dy = b.y - draw._by;
+        const dist = Math.hypot(dx, dy);
+        if (dist > R * 1.6 && dist < 90) {
+          const g = cx.createLinearGradient(draw._bx, draw._by, b.x, b.y);
+          g.addColorStop(0, 'rgba(207,212,218,0)');
+          g.addColorStop(1, 'rgba(207,212,218,.4)');
+          cx.strokeStyle = g;
+          cx.lineCap = 'round';
+          cx.lineWidth = R * 1.5;
+          cx.beginPath(); cx.moveTo(draw._bx, draw._by); cx.lineTo(b.x, b.y); cx.stroke();
+        }
+      }
+      draw._bx = b.x; draw._by = b.y;
       cx.fillStyle = 'rgba(0,0,0,.3)';
-      cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, H.phys.R, H.phys.R * .75, 0, 0, H.TAU); cx.fill();
-      const g = cx.createRadialGradient(b.x - 4, b.y - 5, 1, b.x, b.y, H.phys.R);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#cfd4da'); g.addColorStop(1, '#5d646d');
-      cx.fillStyle = g;
-      cx.beginPath(); cx.arc(b.x, b.y, H.phys.R, 0, H.TAU); cx.fill();
-      /* the playfield reflects in the chrome */
-      cx.fillStyle = 'rgba(233,221,196,.5)';
-      cx.beginPath(); cx.arc(b.x - 3.5, b.y - 4.5, 3.2, 0, H.TAU); cx.fill();
-    }
+      cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, R, R * .75, 0, 0, H.TAU); cx.fill();
+      if (ballSprite) cx.drawImage(ballSprite, b.x - ballSprite.width / 2 / s, b.y - ballSprite.height / 2 / s, ballSprite.width / s, ballSprite.height / s);
+    } else { draw._bx = undefined; }
 
     /* bonus countdown: the units drain visibly */
     if (S.bonusAnim) {
@@ -1388,10 +1483,27 @@ H.render = (() => {
   }
 
   /* ---------- the master loop ---------- */
+  let quiet = 0;
   function loop(dt, now) {
     H.phys.step(dt);
     H.rules.update();
+    const S = H.rules.S;
+    const rm = H.rm.matches;
+    /* game over is a still machine: draw a few settle frames, then park */
+    if (S.mode === 'over' && !H.phys.ball.active) {
+      if (quiet++ > 8) { H.render.parked = true; return false; }
+    } else if (rm && S.mode === 'attract') {
+      /* reduced-motion attract: steady lamps at a gentle 2Hz */
+      if (now - (loop._rmT || 0) < 500) return;
+      loop._rmT = now;
+    } else quiet = 0;
     draw(now);
+  }
+
+  function wake() {
+    quiet = 0;
+    if (H.render.parked) { H.render.parked = false; H.ticker.add(loop); }
+    H.ticker.kick();
   }
 
   function boot() {
@@ -1399,7 +1511,7 @@ H.render = (() => {
     H.ticker.add(loop);
   }
 
-  return { boot, resize, draw, frame: loop };
+  return { boot, resize, draw, frame: loop, wake };
 })();
 
 
@@ -1415,18 +1527,27 @@ H.snd = (() => {
   let enabled = H.store.get('sound', true);
   const chip = document.getElementById('sound-toggle');
 
+  let bellBus = null;
   function build() {
     if (ctx) return;
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch { ctx = null; return; }
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 5;
     master = ctx.createGain();
     master.gain.value = 0.85;
     master.connect(comp).connect(ctx.destination);
+    bellBus = ctx.createGain();
+    bellBus.gain.value = 1;
+    bellBus.connect(master);
     document.addEventListener('visibilitychange', () => {
       if (!ctx) return;
-      if (document.hidden) ctx.suspend();
-      else if (enabled) ctx.resume().then(reflect).catch(reflect);
+      if (document.hidden) {
+        if (bellBus) bellBus.gain.value = 0; /* a queued bell must not ghost-ring on return */
+        ctx.suspend();
+      }
+      else if (enabled) ctx.resume().then(() => { setTimeout(() => { if (bellBus) bellBus.gain.value = 1; }, 400); reflect(); }).catch(reflect);
     });
     ctx.onstatechange = reflect;
   }
@@ -1447,11 +1568,13 @@ H.snd = (() => {
     else { if (ctx) ctx.suspend(); reflect(); H.say('Sound off.'); }
   }
   if (chip) chip.addEventListener('click', toggle);
-  const ok = () => ctx && ctx.state === 'running' && enabled;
+  /* pending-resume counts: sounds scheduled at the frozen clock play the
+     instant the context starts — the first-gesture chime must not be eaten */
+  const ok = () => ctx && enabled && !document.hidden && ctx.state !== 'closed';
   const now = () => ctx.currentTime;
 
   /* one struck chime bar: square-ish partial + fifth, fast decay */
-  function bar(f0, when, vel = 1, decay = 0.6) {
+  function bar(f0, when, vel = 1, decay = 0.6, bus) {
     for (const [ratio, amp] of [[1, 1], [2.76, .28], [5.4, .1]]) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -1460,7 +1583,7 @@ H.snd = (() => {
       g.gain.setValueAtTime(0.0001, when);
       g.gain.exponentialRampToValueAtTime(0.22 * amp * vel, when + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, when + decay / Math.sqrt(ratio));
-      o.connect(g).connect(master);
+      o.connect(g).connect(bus || master);
       o.start(when); o.stop(when + decay + 0.1);
     }
   }
@@ -1526,14 +1649,22 @@ H.snd = (() => {
     },
     startup() { if (ok()) { bar(CHIMES[0], now(), .9); bar(CHIMES[2], now() + 0.16, .9, .7); } },
     gameOver() { if (ok()) { bar(CHIMES[2], now(), .9); bar(CHIMES[1], now() + 0.18, .9); bar(CHIMES[0], now() + 0.36, 1, 1.1); } },
-    /* the crossing bell: two-tone, rings through the whole EXPRESS */
+    /* the crossing bell: two-tone, rings through the whole EXPRESS —
+       and can be silenced the moment the game state outranks it */
     expressBell() {
       if (!ok()) return;
+      bellBus.gain.cancelScheduledValues(now());
+      bellBus.gain.setValueAtTime(1, now());
       let t = now();
       for (let i = 0; i < 14; i++) {
-        bar(i % 2 ? 880 : 698.5, t, 0.75, 0.5);
+        bar(i % 2 ? 880 : 698.5, t, 0.75, 0.5, bellBus);
         t += 0.27;
       }
+    },
+    quellBell() {
+      if (!ctx || !bellBus) return;
+      bellBus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => { if (bellBus) bellBus.gain.setValueAtTime(1, ctx.currentTime); }, 900);
     },
   };
 })();
@@ -1552,7 +1683,7 @@ H.snd = (() => {
   const cards = document.getElementById('cards');
   const cardsClose = document.getElementById('cards-close');
 
-  const anyGesture = () => { H.snd.arm(); H.ticker.kick(); };
+  const anyGesture = () => { H.snd.arm(); H.render.wake(); };
   addEventListener('pointerdown', anyGesture, { capture: true });
   addEventListener('pointerup', anyGesture, { capture: true });
   addEventListener('keydown', anyGesture, { capture: true });
@@ -1582,7 +1713,7 @@ H.snd = (() => {
   /* a soft plunge falls back to the plunger — and the plunger, like the
      real one, is happy to try again */
   const ballAtPlunger = () =>
-    H.rules.S.mode === 'serve' ||
+    (H.rules.S.mode === 'serve' && H.phys.ball.x > 404) ||
     (H.rules.S.mode === 'play' && H.phys.ball.active && H.phys.ball.x > 404 && H.phys.ball.y > 700);
   let pullT0 = null;
   function pullStart(e) {
@@ -1612,12 +1743,23 @@ H.snd = (() => {
   plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
   addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
 
-  /* ---------- the cards ---------- */
-  function showCards(open) {
+  /* ---------- the cards: a real dialog, focus held and returned ---------- */
+  let cardsReturnFocus = null;
+  function showCards(open, stealFocus = true) {
     cards.hidden = !open;
     cardsBtn.setAttribute('aria-expanded', String(open));
-    if (open) cardsClose.focus();
+    if (open) {
+      cardsReturnFocus = document.activeElement;
+      if (stealFocus) cardsClose.focus();
+      H.say('Instruction cards are open. Escape, or the Play button, closes them.');
+    } else if (cardsReturnFocus && cardsReturnFocus.focus) {
+      cardsReturnFocus.focus();
+      cardsReturnFocus = null;
+    }
   }
+  cards.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
+  });
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;
@@ -1626,32 +1768,44 @@ H.snd = (() => {
   startBtn.addEventListener('click', () => {
     if (!cards.hidden) showCards(false);
     H.rules.start();
+    startBtn.blur(); /* the keyboard belongs to the game now */
   });
 
-  /* ---------- bare keys ---------- */
-  addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.id !== 'flip-left' && e.target.id !== 'flip-right') {
-      if (e.key === 'Escape' && !cards.hidden) showCards(false);
-      return;
-    }
+  /* ---------- bare keys ----------
+     Game keys work no matter what has focus — clicking START must never
+     kill the flippers. Only Space/Enter defer to a focused control (they
+     ARE that control's activation). */
+  const gameKey = (e, down) => {
     switch (e.key) {
-      case 'ArrowLeft': case 'z': case 'Z': if (!e.repeat) setFlip(0, true); break;
-      case 'ArrowRight': case '/': if (!e.repeat) setFlip(1, true); break;
-      case ' ': if (!e.repeat) pullStart(e); e.preventDefault(); break;
-      case 'Enter': if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); } break;
-      case 'a': case 'A': H.phys.nudge(150, -60); break;
-      case 'd': case 'D': H.phys.nudge(-150, -60); break;
-      case 'w': case 'W': H.phys.nudge(0, -170); break;
-      case 'Escape': if (!cards.hidden) showCards(false); break;
-      default: return;
+      case 'ArrowLeft': case 'z': case 'Z': if (down && !e.repeat) setFlip(0, true); if (!down) setFlip(0, false); return true;
+      case 'ArrowRight': case '/': if (down && !e.repeat) setFlip(1, true); if (!down) setFlip(1, false); return true;
+      case 'a': case 'A': if (down && !e.repeat) H.phys.nudge(150, -60); return true;
+      case 'd': case 'D': if (down && !e.repeat) H.phys.nudge(-150, -60); return true;
+      case 'w': case 'W': if (down && !e.repeat) H.phys.nudge(0, -170); return true;
+    }
+    return false;
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !cards.hidden) { showCards(false); return; }
+    if (gameKey(e, true)) { e.preventDefault(); return; }
+    const onControl = e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName);
+    if (onControl) return; /* Space/Enter activate the focused control */
+    switch (e.key) {
+      case ' ':
+        if (!e.repeat) { if (!cards.hidden) showCards(false); pullStart(e); }
+        e.preventDefault();
+        break;
+      case 'Enter':
+        if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); }
+        break;
+      case 's': case 'S':
+        H.say(`Score ${H.rules.S.score.toLocaleString()}, ball ${H.rules.S.ballNum} of ${H.rules.S.BALLS}, bonus ${H.rules.S.bonusUnits} units times ${H.rules.S.MULTS[H.rules.S.multIx]}.`);
+        break;
     }
   });
   addEventListener('keyup', (e) => {
-    switch (e.key) {
-      case 'ArrowLeft': case 'z': case 'Z': setFlip(0, false); break;
-      case 'ArrowRight': case '/': setFlip(1, false); break;
-      case ' ': pullRelease(); break;
-    }
+    if (gameKey(e, false)) return;
+    if (e.key === ' ' && !(e.target instanceof HTMLElement && e.target.tagName === 'BUTTON')) pullRelease();
   });
 })();
 
@@ -1671,10 +1825,10 @@ H.snd = (() => {
       setTimeout(() => document.body.classList.remove('arriving'), 900);
     }
 
-    /* the cards greet the first visit, once */
+    /* the cards greet the first visit, once — without stealing focus on a timer */
     if (!H.store.get('visited', false)) {
       H.store.set('visited', true);
-      setTimeout(() => { if (H.rules.S.mode === 'attract') H.showCards(true); }, 1300);
+      setTimeout(() => { if (H.rules.S.mode === 'attract') H.showCards(true, false); }, 1300);
     }
 
     setTimeout(() => {

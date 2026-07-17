@@ -13,10 +13,10 @@
       setTimeout(() => document.body.classList.remove('arriving'), 900);
     }
 
-    /* the cards greet the first visit, once */
+    /* the cards greet the first visit, once — without stealing focus on a timer */
     if (!H.store.get('visited', false)) {
       H.store.set('visited', true);
-      setTimeout(() => { if (H.rules.S.mode === 'attract') H.showCards(true); }, 1300);
+      setTimeout(() => { if (H.rules.S.mode === 'attract') H.showCards(true, false); }, 1300);
     }
 
     setTimeout(() => {

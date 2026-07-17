@@ -11,7 +11,7 @@
   const cards = document.getElementById('cards');
   const cardsClose = document.getElementById('cards-close');
 
-  const anyGesture = () => { H.snd.arm(); H.ticker.kick(); };
+  const anyGesture = () => { H.snd.arm(); H.render.wake(); };
   addEventListener('pointerdown', anyGesture, { capture: true });
   addEventListener('pointerup', anyGesture, { capture: true });
   addEventListener('keydown', anyGesture, { capture: true });
@@ -41,7 +41,7 @@
   /* a soft plunge falls back to the plunger — and the plunger, like the
      real one, is happy to try again */
   const ballAtPlunger = () =>
-    H.rules.S.mode === 'serve' ||
+    (H.rules.S.mode === 'serve' && H.phys.ball.x > 404) ||
     (H.rules.S.mode === 'play' && H.phys.ball.active && H.phys.ball.x > 404 && H.phys.ball.y > 700);
   let pullT0 = null;
   function pullStart(e) {
@@ -71,12 +71,23 @@
   plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
   addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
 
-  /* ---------- the cards ---------- */
-  function showCards(open) {
+  /* ---------- the cards: a real dialog, focus held and returned ---------- */
+  let cardsReturnFocus = null;
+  function showCards(open, stealFocus = true) {
     cards.hidden = !open;
     cardsBtn.setAttribute('aria-expanded', String(open));
-    if (open) cardsClose.focus();
+    if (open) {
+      cardsReturnFocus = document.activeElement;
+      if (stealFocus) cardsClose.focus();
+      H.say('Instruction cards are open. Escape, or the Play button, closes them.');
+    } else if (cardsReturnFocus && cardsReturnFocus.focus) {
+      cardsReturnFocus.focus();
+      cardsReturnFocus = null;
+    }
   }
+  cards.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') { e.preventDefault(); cardsClose.focus(); } /* one tabbable: the trap is a loop of one */
+  });
   cardsBtn.addEventListener('click', () => showCards(cards.hidden));
   cardsClose.addEventListener('click', () => showCards(false));
   H.showCards = showCards;
@@ -85,31 +96,43 @@
   startBtn.addEventListener('click', () => {
     if (!cards.hidden) showCards(false);
     H.rules.start();
+    startBtn.blur(); /* the keyboard belongs to the game now */
   });
 
-  /* ---------- bare keys ---------- */
-  addEventListener('keydown', (e) => {
-    if (e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.id !== 'flip-left' && e.target.id !== 'flip-right') {
-      if (e.key === 'Escape' && !cards.hidden) showCards(false);
-      return;
-    }
+  /* ---------- bare keys ----------
+     Game keys work no matter what has focus — clicking START must never
+     kill the flippers. Only Space/Enter defer to a focused control (they
+     ARE that control's activation). */
+  const gameKey = (e, down) => {
     switch (e.key) {
-      case 'ArrowLeft': case 'z': case 'Z': if (!e.repeat) setFlip(0, true); break;
-      case 'ArrowRight': case '/': if (!e.repeat) setFlip(1, true); break;
-      case ' ': if (!e.repeat) pullStart(e); e.preventDefault(); break;
-      case 'Enter': if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); } break;
-      case 'a': case 'A': H.phys.nudge(150, -60); break;
-      case 'd': case 'D': H.phys.nudge(-150, -60); break;
-      case 'w': case 'W': H.phys.nudge(0, -170); break;
-      case 'Escape': if (!cards.hidden) showCards(false); break;
-      default: return;
+      case 'ArrowLeft': case 'z': case 'Z': if (down && !e.repeat) setFlip(0, true); if (!down) setFlip(0, false); return true;
+      case 'ArrowRight': case '/': if (down && !e.repeat) setFlip(1, true); if (!down) setFlip(1, false); return true;
+      case 'a': case 'A': if (down && !e.repeat) H.phys.nudge(150, -60); return true;
+      case 'd': case 'D': if (down && !e.repeat) H.phys.nudge(-150, -60); return true;
+      case 'w': case 'W': if (down && !e.repeat) H.phys.nudge(0, -170); return true;
+    }
+    return false;
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !cards.hidden) { showCards(false); return; }
+    if (gameKey(e, true)) { e.preventDefault(); return; }
+    const onControl = e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName);
+    if (onControl) return; /* Space/Enter activate the focused control */
+    switch (e.key) {
+      case ' ':
+        if (!e.repeat) { if (!cards.hidden) showCards(false); pullStart(e); }
+        e.preventDefault();
+        break;
+      case 'Enter':
+        if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); }
+        break;
+      case 's': case 'S':
+        H.say(`Score ${H.rules.S.score.toLocaleString()}, ball ${H.rules.S.ballNum} of ${H.rules.S.BALLS}, bonus ${H.rules.S.bonusUnits} units times ${H.rules.S.MULTS[H.rules.S.multIx]}.`);
+        break;
     }
   });
   addEventListener('keyup', (e) => {
-    switch (e.key) {
-      case 'ArrowLeft': case 'z': case 'Z': setFlip(0, false); break;
-      case 'ArrowRight': case '/': setFlip(1, false); break;
-      case ' ': pullRelease(); break;
-    }
+    if (gameKey(e, false)) return;
+    if (e.key === ' ' && !(e.target instanceof HTMLElement && e.target.tagName === 'BUTTON')) pullRelease();
   });
 })();

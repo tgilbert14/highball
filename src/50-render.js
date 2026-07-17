@@ -4,44 +4,81 @@
 H.render = (() => {
   const GEO = H.geo;
   const cv = document.getElementById('pf');
-  const cx = cv.getContext('2d');
-  let s = 1, pfSprite = null, bbSprite = null;
+  const cx = cv.getContext('2d', { alpha: false });
+  let s = 1, pfSprite = null, bbSprite = null, ballSprite = null;
+  const glowCache = new Map();
 
   function resize() {
     const r = cv.getBoundingClientRect();
     if (!r.width) return;
     const px = H.DPR();
-    cv.width = Math.round(r.width * px);
-    cv.height = Math.round(r.height * px);
+    const w = Math.round(r.width * px), h = Math.round(r.height * px);
+    if (w === cv.width && h === cv.height && pfSprite) return; /* same glass, same bake */
+    cv.width = w; cv.height = h;
     s = cv.width / GEO.W;
-    pfSprite = document.createElement('canvas');
-    pfSprite.width = cv.width; pfSprite.height = Math.round(GEO.PH * s);
-    GEO.bakePlayfield(pfSprite.getContext('2d'), s);
+    const bbH = Math.round(GEO.BB * s);
     bbSprite = document.createElement('canvas');
-    bbSprite.width = cv.width; bbSprite.height = Math.round(GEO.BB * s);
+    bbSprite.width = cv.width; bbSprite.height = bbH;
     GEO.bakeBackbox(bbSprite.getContext('2d'), s);
+    pfSprite = document.createElement('canvas');
+    pfSprite.width = cv.width; pfSprite.height = cv.height - bbH; /* the two sprites tile exactly */
+    GEO.bakePlayfield(pfSprite.getContext('2d'), s);
+    glowCache.clear();
+    /* the chrome ball, baked once */
+    const R = H.phys.R;
+    ballSprite = document.createElement('canvas');
+    const bd = Math.ceil(R * 2 * s) + 4;
+    ballSprite.width = bd; ballSprite.height = bd;
+    const bctx = ballSprite.getContext('2d');
+    const g = bctx.createRadialGradient(bd / 2 - 4 * s * .8, bd / 2 - 5 * s * .8, 1, bd / 2, bd / 2, R * s);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#cfd4da'); g.addColorStop(1, '#5d646d');
+    bctx.fillStyle = g;
+    bctx.beginPath(); bctx.arc(bd / 2, bd / 2, R * s, 0, H.TAU); bctx.fill();
+    bctx.fillStyle = 'rgba(233,221,196,.5)';
+    bctx.beginPath(); bctx.arc(bd / 2 - 3.5 * s * .8, bd / 2 - 4.5 * s * .8, 3.2 * s, 0, H.TAU); bctx.fill();
     H.ticker.kick();
   }
   addEventListener('resize', () => { clearTimeout(H._rzT); H._rzT = setTimeout(resize, 120); });
 
-  /* ---------- lamps ---------- */
-  function lamp(x, y, r, on, hot) {
+  /* ---------- lamps: gradients rasterized once per (radius, look) ---------- */
+  function glowSprite(r, hot) {
+    const key = Math.round(r) + (hot ? 'h' : 'w');
+    let sp = glowCache.get(key);
+    if (!sp) {
+      const d = Math.ceil(r * 6 * s) + 2;
+      sp = document.createElement('canvas');
+      sp.width = d; sp.height = d;
+      const g2 = sp.getContext('2d');
+      const gr = g2.createRadialGradient(d / 2, d / 2, 0, d / 2, d / 2, r * 3 * s);
+      gr.addColorStop(0, hot ? 'rgba(255,233,184,1)' : 'rgba(255,184,77,.95)');
+      gr.addColorStop(.4, 'rgba(255,184,77,.5)');
+      gr.addColorStop(1, 'rgba(255,184,77,0)');
+      g2.fillStyle = gr;
+      g2.fillRect(0, 0, d, d);
+      g2.fillStyle = hot ? '#fff6e0' : '#ffdf9e';
+      g2.beginPath(); g2.arc(d / 2, d / 2, r * s, 0, H.TAU); g2.fill();
+      g2.strokeStyle = 'rgba(141,42,34,.5)'; g2.lineWidth = 1.2 * s;
+      g2.stroke();
+      glowCache.set(key, sp);
+    }
+    return sp;
+  }
+  function lamp(x, y, r, on, hot, warmth) {
     if (!on) {
-      /* an unlit insert is still a lens in the wood */
+      /* an unlit insert is still a lens in the wood — and a warming one glows */
       cx.fillStyle = 'rgba(38,34,28,.18)';
       cx.beginPath(); cx.arc(x, y, r * .85, 0, H.TAU); cx.fill();
+      if (warmth > 0.03) {
+        cx.save();
+        cx.globalAlpha = warmth * 0.6;
+        const sp = glowSprite(r, false);
+        cx.drawImage(sp, x - sp.width / 2 / s, y - sp.height / 2 / s, sp.width / s, sp.height / s);
+        cx.restore();
+      }
       return;
     }
-    const g = cx.createRadialGradient(x, y, 0, x, y, r * 3);
-    g.addColorStop(0, hot ? 'rgba(255,233,184,1)' : 'rgba(255,184,77,.95)');
-    g.addColorStop(.4, 'rgba(255,184,77,.5)');
-    g.addColorStop(1, 'rgba(255,184,77,0)');
-    cx.fillStyle = g;
-    cx.beginPath(); cx.arc(x, y, r * 3, 0, H.TAU); cx.fill();
-    cx.fillStyle = hot ? '#fff6e0' : '#ffdf9e';
-    cx.beginPath(); cx.arc(x, y, r, 0, H.TAU); cx.fill();
-    cx.strokeStyle = 'rgba(141,42,34,.5)'; cx.lineWidth = 1.2;
-    cx.stroke();
+    const sp = glowSprite(r, !!hot);
+    cx.drawImage(sp, x - sp.width / 2 / s, y - sp.height / 2 / s, sp.width / s, sp.height / s);
   }
 
   /* ---------- seven-segment glass ---------- */
@@ -87,9 +124,7 @@ H.render = (() => {
     if (!cv.width || !pfSprite) { resize(); if (!pfSprite) return; }
     const S = H.rules.S;
     const rm = H.rm.matches;
-    cx.clearRect(0, 0, cv.width, cv.height);
-
-    /* backglass */
+    /* opaque context; the two sprites repaint every pixel — no clear needed */
     cx.drawImage(bbSprite, 0, 0);
     {
       cx.save();
@@ -127,7 +162,9 @@ H.render = (() => {
     {
       const ex = H.rules.express();
       const strobe = ex && !rm ? Math.floor(t / 140) % 2 === 0 : ex;
-      lamp(ins.express.x, ins.express.y, ins.express.r, strobe || F('express') && rm || chase === 6, true);
+      /* the boiler warms visibly: the insert glows with spinner progress */
+      const warmth = ex ? 0 : S.spins / S.SPINS_FOR_EXPRESS;
+      lamp(ins.express.x, ins.express.y, ins.express.r, strobe || F('express') && rm || chase === 6, true, warmth);
     }
     lamp(ins.shootAgain.x, ins.shootAgain.y, ins.shootAgain.r,
       (S.mode === 'play' && performance.now() < S.saveUntil) || F('shootAgain') || chase === 7, F('shootAgain'));
@@ -179,19 +216,28 @@ H.render = (() => {
     /* flippers */
     for (const f of GEO.flippers) drawFlipper(f);
 
-    /* the ball */
+    /* the ball (with a chrome smear when it outruns the frame rate) */
     const b = H.phys.ball;
     if (b.active || S.mode === 'serve') {
+      const R = H.phys.R;
+      if (draw._bx !== undefined && b.active && !rm) {
+        const dx = b.x - draw._bx, dy = b.y - draw._by;
+        const dist = Math.hypot(dx, dy);
+        if (dist > R * 1.6 && dist < 90) {
+          const g = cx.createLinearGradient(draw._bx, draw._by, b.x, b.y);
+          g.addColorStop(0, 'rgba(207,212,218,0)');
+          g.addColorStop(1, 'rgba(207,212,218,.4)');
+          cx.strokeStyle = g;
+          cx.lineCap = 'round';
+          cx.lineWidth = R * 1.5;
+          cx.beginPath(); cx.moveTo(draw._bx, draw._by); cx.lineTo(b.x, b.y); cx.stroke();
+        }
+      }
+      draw._bx = b.x; draw._by = b.y;
       cx.fillStyle = 'rgba(0,0,0,.3)';
-      cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, H.phys.R, H.phys.R * .75, 0, 0, H.TAU); cx.fill();
-      const g = cx.createRadialGradient(b.x - 4, b.y - 5, 1, b.x, b.y, H.phys.R);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#cfd4da'); g.addColorStop(1, '#5d646d');
-      cx.fillStyle = g;
-      cx.beginPath(); cx.arc(b.x, b.y, H.phys.R, 0, H.TAU); cx.fill();
-      /* the playfield reflects in the chrome */
-      cx.fillStyle = 'rgba(233,221,196,.5)';
-      cx.beginPath(); cx.arc(b.x - 3.5, b.y - 4.5, 3.2, 0, H.TAU); cx.fill();
-    }
+      cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, R, R * .75, 0, 0, H.TAU); cx.fill();
+      if (ballSprite) cx.drawImage(ballSprite, b.x - ballSprite.width / 2 / s, b.y - ballSprite.height / 2 / s, ballSprite.width / s, ballSprite.height / s);
+    } else { draw._bx = undefined; }
 
     /* bonus countdown: the units drain visibly */
     if (S.bonusAnim) {
@@ -205,10 +251,27 @@ H.render = (() => {
   }
 
   /* ---------- the master loop ---------- */
+  let quiet = 0;
   function loop(dt, now) {
     H.phys.step(dt);
     H.rules.update();
+    const S = H.rules.S;
+    const rm = H.rm.matches;
+    /* game over is a still machine: draw a few settle frames, then park */
+    if (S.mode === 'over' && !H.phys.ball.active) {
+      if (quiet++ > 8) { H.render.parked = true; return false; }
+    } else if (rm && S.mode === 'attract') {
+      /* reduced-motion attract: steady lamps at a gentle 2Hz */
+      if (now - (loop._rmT || 0) < 500) return;
+      loop._rmT = now;
+    } else quiet = 0;
     draw(now);
+  }
+
+  function wake() {
+    quiet = 0;
+    if (H.render.parked) { H.render.parked = false; H.ticker.add(loop); }
+    H.ticker.kick();
   }
 
   function boot() {
@@ -216,5 +279,5 @@ H.render = (() => {
     H.ticker.add(loop);
   }
 
-  return { boot, resize, draw, frame: loop };
+  return { boot, resize, draw, frame: loop, wake };
 })();

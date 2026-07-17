@@ -39,7 +39,7 @@ a.skip:focus-visible {
 .masthead .eyebrow {
   font-family: var(--mono);
   font-size: 10px; letter-spacing: .34em;
-  color: #7a6a55;
+  color: #a4977f; /* reads at 4.5:1 on the room */
   text-transform: uppercase;
   margin-bottom: 6px;
 }
@@ -90,8 +90,8 @@ a.skip:focus-visible {
 }
 .flip-zone.left { left: 0; }
 .flip-zone.right { right: 0; }
-@media (pointer: coarse) {
-  .flip-zone { display: block; }
+@media (any-pointer: coarse) {
+  .flip-zone { display: block; } /* touch laptops get touch flippers too */
 }
 .flip-zone:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
 
@@ -116,11 +116,11 @@ a.skip:focus-visible {
 .deck button[aria-pressed="true"]::before { content: '\25CF\2002'; font-size: 7px; vertical-align: 2px; }
 .deck button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* the plunger: a real knob over the shooter lane */
+/* the plunger: a real knob hanging below the lane, the ball rests on its tip */
 .plunge {
   position: absolute;
-  right: 0.2%; bottom: 1%;
-  width: 8.5%; height: 7%;
+  right: 0.2%; bottom: -2%;
+  width: 8.5%; height: 5.6%;
   border: 0; cursor: grab;
   border-radius: 40% 40% 46% 46%;
   background:
@@ -218,6 +218,8 @@ body.arriving .masthead, body.arriving .deck { opacity: 0; }
 @media (forced-colors: active) {
   .deck button { border: 1px solid ButtonText; }
   .deck button[aria-pressed="true"] { border: 3px double Highlight; forced-color-adjust: none; color: Highlight; }
+  .plunge { border: 3px solid ButtonText; background: ButtonFace; }
+  .flip-zone { border: 1px solid ButtonText; }
 }
 
 @media (max-width: 560px) {

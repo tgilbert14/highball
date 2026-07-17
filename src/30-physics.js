@@ -115,7 +115,7 @@ H.phys = (() => {
 
     /* walls + guides (+ the one-way gate: solid only from the playfield side) */
     for (const sg of GEO.segs) {
-      if (sg.kind === 'sling') continue; /* handled with the kick below */
+      if (sg.kind === 'sling' || sg.kind === 'slingback') continue; /* handled with the kick below */
       hitSeg(sg, sg.kind === 'arch' || sg.kind === 'guide' ? 0.42 : 0.5, 0.998);
     }
     {
@@ -189,10 +189,10 @@ H.phys = (() => {
         emit('spinnerEngage', {}, 'spinE', 200);
       }
     }
-    /* in/outlanes */
+    /* in/outlanes: the bands cover the full channels, floors included */
     if (prevY < 820 && ball.y >= 820) {
-      if (ball.x > 54 && ball.x < 100) emit('inlane', { side: 0 }, 'in0', 500);
-      if (ball.x > 350 && ball.x < 366) emit('inlane', { side: 1 }, 'in1', 500);
+      if (ball.x > 54 && ball.x < 128) emit('inlane', { side: 0 }, 'in0', 500);
+      if (ball.x > 314 && ball.x < 366) emit('inlane', { side: 1 }, 'in1', 500);
       if (ball.x < 54) emit('outlane', { side: 0 }, 'out0', 500);
       if (ball.x > 366 && ball.x < 404) emit('outlane', { side: 1 }, 'out1', 500);
     }
@@ -261,7 +261,7 @@ H.phys = (() => {
   function nudge(dx, dy) {
     if (!ball.active) return;
     ball.vx += dx; ball.vy += dy;
-    emit('nudge', {});
+    emit('nudge', {}, 'nudge', 220); /* auto-repeat can't machine-gun the tilt bob */
   }
   function drain() { return events; }
 

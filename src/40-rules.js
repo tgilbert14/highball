@@ -7,6 +7,8 @@ H.rules = (() => {
   const GEO = H.geo;
   const S = {
     mode: 'attract',          /* attract | serve | play | bonus | over */
+    gameId: 0,
+    saveArmed: true,
     score: 0,
     best: H.store.get('best', 0),
     ballNum: 0, BALLS: 3,
@@ -25,9 +27,19 @@ H.rules = (() => {
   const express = () => now() < S.expressUntil;
   const flash = (key, ms) => S.flash.set(key, now() + (ms || 320));
 
-  function add(points, why) {
-    if (S.tilted) return;
-    S.score += express() ? points * 2 : points;
+  /* hidden tabs don't burn the save window or the Express */
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = now(); }
+    else if (hiddenAt) {
+      const gone = now() - hiddenAt;
+      if (S.saveUntil > hiddenAt) S.saveUntil += gone;
+      if (S.expressUntil > hiddenAt) S.expressUntil += gone;
+      hiddenAt = 0;
+    }
+  });
+
+  function checkReplay() {
     if (!S.replayGiven && S.score >= 60000) {
       S.replayGiven = true;
       S.extraBalls++;
@@ -37,14 +49,22 @@ H.rules = (() => {
     }
   }
 
+  function add(points, why) {
+    if (S.tilted) return;
+    S.score += express() ? points * 2 : points;
+    checkReplay();
+  }
+
   function start() {
     if (S.mode !== 'attract' && S.mode !== 'over') return;
+    S.gameId++;
     S.mode = 'serve';
     S.score = 0; S.ballNum = 1;
     S.bonusUnits = 0; S.multIx = 0;
     S.spins = 0; S.expressUntil = 0;
     S.tiltWarn = 0; S.tilted = false;
     S.replayGiven = false; S.extraBalls = 0;
+    S.saveArmed = true;
     for (const t of GEO.targets) t.up = true;
     H.phys.serve();
     H.snd.startup();
@@ -54,7 +74,8 @@ H.rules = (() => {
   function launchDone() {
     if (S.mode === 'serve') {
       S.mode = 'play';
-      S.saveUntil = now() + 8000;
+      /* one save per ball: a saved serve doesn't re-arm the window */
+      if (S.saveArmed) { S.saveUntil = now() + 8000; S.saveArmed = false; }
     }
   }
 
@@ -68,14 +89,21 @@ H.rules = (() => {
   }
 
   function endOfBall() {
+    S.expressUntil = 0;            /* the Express does not survive the drain */
+    GEO.spinner.vspin = 0;         /* nor does the spinner keep earning */
+    H.snd.quellBell();
     if (S.tilted) { S.tilted = false; S.tiltWarn = 0; nextBall(); return; }
     /* bonus countdown: units x 100 x multiplier, chimed out */
     S.mode = 'bonus';
     const mult = S.MULTS[S.multIx];
     const total = S.bonusUnits;
+    const myGame = S.gameId;
     let counted = 0;
     S.bonusAnim = { left: total, mult };
+    H.say(`Ball over. Bonus: ${total} units times ${mult} — ${(total * 100 * mult).toLocaleString()} points.`);
     const tick = () => {
+      if (S.gameId !== myGame) return;                 /* a new game outranks an old countdown */
+      if (document.hidden) { setTimeout(tick, 300); return; } /* the count waits for you */
       if (counted >= total) {
         S.bonusAnim = null;
         nextBall();
@@ -84,6 +112,7 @@ H.rules = (() => {
       counted++;
       S.bonusAnim.left = total - counted;
       S.score += 100 * mult; /* bonus is immune to express, like the real ones */
+      checkReplay();         /* crossing 60,000 on bonus still earns the knocker */
       H.snd.chime(counted % 3);
       setTimeout(tick, 130);
     };
@@ -92,6 +121,8 @@ H.rules = (() => {
 
   function nextBall() {
     if (S.score > S.best) { S.best = S.score; H.store.set('best', S.best); }
+    S.bonusUnits = Math.floor(S.bonusUnits / 2); /* half the units carry, like a kind operator */
+    S.saveArmed = true;
     if (S.extraBalls > 0) {
       S.extraBalls--;
       S.mode = 'serve';
@@ -107,14 +138,17 @@ H.rules = (() => {
       return;
     }
     S.ballNum++;
-    S.bonusUnits = Math.floor(S.bonusUnits / 2); /* half the units carry, like a kind operator */
     S.mode = 'serve';
     H.phys.serve();
     H.say(`Ball ${['one', 'two', 'three'][S.ballNum - 1]}. Score ${S.score.toLocaleString()}.`);
   }
 
   /* ---------- event pump ---------- */
+  let wasExpress = false;
   function update() {
+    const ex = express();
+    if (wasExpress && !ex) H.say('The Express has left — scoring back to normal.');
+    wasExpress = ex;
     const ev = H.phys.events;
     for (const e of ev) {
       switch (e.type) {
@@ -150,6 +184,7 @@ H.rules = (() => {
           break;
         }
         case 'spin': {
+          if (S.mode !== 'play' && S.mode !== 'serve') break; /* a drained ball earns nothing */
           add(50, 'spin');
           S.spins++;
           H.snd.spin();
@@ -176,6 +211,7 @@ H.rules = (() => {
         case 'gate':
           break;
         case 'nudge': {
+          if (S.mode !== 'play') break; /* you can't tilt a machine between balls */
           S.tiltWarn++;
           if (S.tiltWarn >= 3 && !S.tilted && S.mode === 'play') {
             S.tilted = true;

@@ -55,8 +55,8 @@ H.geo = (() => {
 
   /* slingshots: the diagonal face kicks */
   const slings = [
-    { face: seg(120, 750, 92, 688, 'sling'), back: [seg(92, 688, 92, 762), seg(92, 762, 120, 750)], nx: 1, ny: -0.45, cx: 101, cy: 733 },
-    { face: seg(330, 750, 358, 688, 'sling'), back: [seg(358, 688, 358, 762), seg(358, 762, 330, 750)], nx: -1, ny: -0.45, cx: 349, cy: 733 },
+    { face: seg(120, 750, 92, 688, 'sling'), back: [seg(92, 688, 92, 762, 'slingback'), seg(92, 762, 120, 750, 'slingback')], nx: 1, ny: -0.45, cx: 101, cy: 733 },
+    { face: seg(330, 750, 358, 688, 'sling'), back: [seg(358, 688, 358, 762, 'slingback'), seg(358, 762, 330, 750, 'slingback')], nx: -1, ny: -0.45, cx: 349, cy: 733 },
   ];
   for (const s of slings) segs.push(s.face, ...s.back);
 
@@ -75,6 +75,9 @@ H.geo = (() => {
     { id: 2, letter: 'I', seg: seg(382, 492, 382, 524, 'target'), up: true },
     { id: 3, letter: 'L', seg: seg(382, 532, 382, 564, 'target'), up: true },
   ];
+  /* cap the channel behind the bank: no pushout chain may sneak in there */
+  segs.push(seg(382, 404, 402, 404));
+  segs.push(seg(382, 572, 402, 572));
 
   /* one-way gate at the shooter lane top: playfield side bounces, lane side passes */
   const gate = seg(402, 196, 434, 178, 'gate');
@@ -109,7 +112,7 @@ H.geo = (() => {
     bonus: [{ x: 226, y: 560, r: 10, label: '2×' }, { x: 226, y: 596, r: 10, label: '3×' }, { x: 226, y: 632, r: 10, label: '5×' }],
     express: { x: 226, y: 448, r: 15 },
     shootAgain: { x: 226, y: 812, r: 10 },
-    rail: targets.map((t, i) => ({ x: 356, y: 428 + i * 40, r: 7 })),
+    rail: targets.map((t, i) => ({ x: 328, y: 428 + i * 40, r: 7 })), /* lamps sit left of the letters */
   };
 
   /* ---------- the art ---------- */
@@ -218,6 +221,14 @@ H.geo = (() => {
     ctx.fillStyle = 'rgba(38,34,28,.62)';
     ctx.fillText('shoot again', 226, 840);
     ctx.fillText('bonus', 226, 528);
+    /* the multiplier values print beside their lenses, like 1978 did */
+    ctx.font = 'small-caps 600 13px Georgia, serif';
+    ctx.fillStyle = 'rgba(141,42,34,.8)';
+    ctx.textAlign = 'left';
+    ctx.fillText('2×', 244, 565);
+    ctx.fillText('3×', 244, 601);
+    ctx.fillText('5×', 244, 637);
+    ctx.textAlign = 'center';
 
     /* wood rails outside the field */
     const wood = ctx.createLinearGradient(0, 0, 18, 0);
@@ -305,7 +316,7 @@ H.geo = (() => {
     ctx.strokeRect(96, 140, 60, 20); ctx.strokeRect(296, 140, 60, 20);
     ctx.fillStyle = '#e8c98f';
     ctx.font = 'small-caps 10px Georgia, serif';
-    ctx.fillText('ball', 126, 136); ctx.fillText('best', 326, 136);
+    ctx.fillText('ball', 126, 136); ctx.fillText('best ×1000', 326, 136);
     ctx.restore();
   }
 

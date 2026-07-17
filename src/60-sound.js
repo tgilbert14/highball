@@ -10,18 +10,27 @@ H.snd = (() => {
   let enabled = H.store.get('sound', true);
   const chip = document.getElementById('sound-toggle');
 
+  let bellBus = null;
   function build() {
     if (ctx) return;
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+    } catch { ctx = null; return; }
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 5;
     master = ctx.createGain();
     master.gain.value = 0.85;
     master.connect(comp).connect(ctx.destination);
+    bellBus = ctx.createGain();
+    bellBus.gain.value = 1;
+    bellBus.connect(master);
     document.addEventListener('visibilitychange', () => {
       if (!ctx) return;
-      if (document.hidden) ctx.suspend();
-      else if (enabled) ctx.resume().then(reflect).catch(reflect);
+      if (document.hidden) {
+        if (bellBus) bellBus.gain.value = 0; /* a queued bell must not ghost-ring on return */
+        ctx.suspend();
+      }
+      else if (enabled) ctx.resume().then(() => { setTimeout(() => { if (bellBus) bellBus.gain.value = 1; }, 400); reflect(); }).catch(reflect);
     });
     ctx.onstatechange = reflect;
   }
@@ -42,11 +51,13 @@ H.snd = (() => {
     else { if (ctx) ctx.suspend(); reflect(); H.say('Sound off.'); }
   }
   if (chip) chip.addEventListener('click', toggle);
-  const ok = () => ctx && ctx.state === 'running' && enabled;
+  /* pending-resume counts: sounds scheduled at the frozen clock play the
+     instant the context starts — the first-gesture chime must not be eaten */
+  const ok = () => ctx && enabled && !document.hidden && ctx.state !== 'closed';
   const now = () => ctx.currentTime;
 
   /* one struck chime bar: square-ish partial + fifth, fast decay */
-  function bar(f0, when, vel = 1, decay = 0.6) {
+  function bar(f0, when, vel = 1, decay = 0.6, bus) {
     for (const [ratio, amp] of [[1, 1], [2.76, .28], [5.4, .1]]) {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
@@ -55,7 +66,7 @@ H.snd = (() => {
       g.gain.setValueAtTime(0.0001, when);
       g.gain.exponentialRampToValueAtTime(0.22 * amp * vel, when + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, when + decay / Math.sqrt(ratio));
-      o.connect(g).connect(master);
+      o.connect(g).connect(bus || master);
       o.start(when); o.stop(when + decay + 0.1);
     }
   }
@@ -121,14 +132,22 @@ H.snd = (() => {
     },
     startup() { if (ok()) { bar(CHIMES[0], now(), .9); bar(CHIMES[2], now() + 0.16, .9, .7); } },
     gameOver() { if (ok()) { bar(CHIMES[2], now(), .9); bar(CHIMES[1], now() + 0.18, .9); bar(CHIMES[0], now() + 0.36, 1, 1.1); } },
-    /* the crossing bell: two-tone, rings through the whole EXPRESS */
+    /* the crossing bell: two-tone, rings through the whole EXPRESS —
+       and can be silenced the moment the game state outranks it */
     expressBell() {
       if (!ok()) return;
+      bellBus.gain.cancelScheduledValues(now());
+      bellBus.gain.setValueAtTime(1, now());
       let t = now();
       for (let i = 0; i < 14; i++) {
-        bar(i % 2 ? 880 : 698.5, t, 0.75, 0.5);
+        bar(i % 2 ? 880 : 698.5, t, 0.75, 0.5, bellBus);
         t += 0.27;
       }
+    },
+    quellBell() {
+      if (!ctx || !bellBus) return;
+      bellBus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      setTimeout(() => { if (bellBus) bellBus.gain.setValueAtTime(1, ctx.currentTime); }, 900);
     },
   };
 })();
