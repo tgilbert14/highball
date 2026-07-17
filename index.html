@@ -172,7 +172,7 @@ a.skip:focus-visible {
   box-shadow: 0 4px 12px rgba(0,0,0,.6), inset 0 2px 3px rgba(255,255,255,.35);
   -webkit-tap-highlight-color: transparent;
   touch-action: none;
-  z-index: 20;
+  z-index: 24; /* above the flip zones: the plunger must win the thumb war */
 }
 .plunge::after { content: ''; position: absolute; inset: -14px; } /* fat thumb target */
 .plunge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
