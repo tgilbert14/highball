@@ -1,0 +1,65 @@
+<a class="sr-only skip" href="#deck">Skip to controls</a>
+
+<header class="masthead">
+  <p class="eyebrow">Desert Data Labs</p>
+  <h1>Highball</h1>
+  <p class="sub" id="sub-line">Clear track · Full speed</p>
+</header>
+
+<main class="machine">
+  <div class="table">
+    <canvas id="pf" aria-hidden="true"></canvas>
+    <button id="plunge" class="plunge" disabled aria-label="Plunger. Hold to pull, release to launch."></button>
+  </div>
+
+  <button class="flip-zone left" id="flip-left" disabled aria-label="Left flipper"></button>
+  <button class="flip-zone right" id="flip-right" disabled aria-label="Right flipper"></button>
+
+  <nav class="deck" id="deck" aria-label="Game and sound">
+    <button id="start-btn" disabled>Start</button>
+    <button id="cards-toggle" disabled aria-expanded="false" aria-controls="cards">Cards</button>
+    <button id="sound-toggle" disabled aria-pressed="false">Sound</button>
+  </nav>
+
+  <section class="cards" id="cards" aria-label="Apron cards" hidden>
+    <div class="card">
+      <h2>Highball · Instructions</h2>
+      <ol>
+        <li>Three balls per game.</li>
+        <li>R·A·I·L bank advances the bonus multiplier. Complete it to relight.</li>
+        <li>The spinner stokes the boiler. A full head of steam starts <strong>THE EXPRESS</strong> — all scores double while the bell rings.</li>
+        <li>Lit lanes score 1,000. Flippers change the lit lane.</li>
+        <li>Replay at 60,000. The knocker will let you know.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>Operator's card</h2>
+      <ol>
+        <li>Flippers — <kbd>←</kbd> <kbd>→</kbd>, or tap the sides.</li>
+        <li>Plunger — hold <kbd>Space</kbd> or the plunger itself; release to launch.</li>
+        <li>Nudge — <kbd>A</kbd> <kbd>W</kbd> <kbd>D</kbd>, gently. The tilt bob is watching.</li>
+        <li>Start — <kbd>Enter</kbd>, or the button below.</li>
+      </ol>
+    </div>
+    <button id="cards-close" class="card-close">Play</button>
+  </section>
+
+  <p class="sr-only" role="status" aria-live="polite" id="sr-status"></p>
+
+  <noscript>
+    <div class="brochure">
+      <div>
+        <svg viewBox="0 0 200 340" role="img" aria-label="A pinball table: flippers, slingshots, bumpers, and a ball in play.">
+          <rect x="8" y="8" width="184" height="324" rx="10" fill="#e9ddc4" stroke="#4a2f1b" stroke-width="6"/>
+          <circle cx="70" cy="90" r="17" fill="none" stroke="#b8352c" stroke-width="5"/>
+          <circle cx="130" cy="90" r="17" fill="none" stroke="#2a5b8f" stroke-width="5"/>
+          <circle cx="100" cy="140" r="17" fill="none" stroke="#b8352c" stroke-width="5"/>
+          <path d="M45 240 L75 262" stroke="#26221c" stroke-width="9" stroke-linecap="round"/>
+          <path d="M155 240 L125 262" stroke="#26221c" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="152" cy="180" r="8" fill="#26221c"/>
+        </svg>
+        <p>A 1978 solid-state pinball table with real physics.<br>Three balls, one Express. JavaScript keeps the ball in play.</p>
+      </div>
+    </div>
+  </noscript>
+</main>

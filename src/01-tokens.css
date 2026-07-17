@@ -1,0 +1,20 @@
+/* HIGHBALL — tokens. A 1978 arcade at closing time: dark varnished wood,
+   cream playfield stock, signal red and boiler blue art, incandescent amber. */
+:root {
+  --room: #160f0a;           /* the arcade */
+  --wood: #4a2f1b;           /* cabinet rails */
+  --wood-hi: #6d4527;
+  --cream: #e9ddc4;          /* playfield stock */
+  --ink: #26221c;            /* keyline art */
+  --signal: #b8352c;         /* signal red */
+  --boiler: #2a5b8f;         /* boiler blue */
+  --brass: #d8b25a;          /* posts + trim */
+  --lamp: #ffb84d;           /* incandescent */
+  --lamp-hot: #ffe9b8;
+  --seg: #ffb02e;            /* backglass 7-seg amber */
+  --seg-dim: #4a2c10;
+  --focus: #8fd0ff;
+
+  --mono: 'Consolas', 'SF Mono', monospace;
+  --serif: Georgia, serif;
+}

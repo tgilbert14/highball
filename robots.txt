@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tgilbert14.github.io/highball/sitemap.xml

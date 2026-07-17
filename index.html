@@ -1,0 +1,1694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Highball · a Desert Data Labs experience</title>
+<meta name="description" content="A 1978 solid-state pinball table with real physics. Railroad rules: clear track, full speed. Three balls, one Express.">
+<meta property="og:title" content="Highball · Desert Data Labs">
+<meta property="og:description" content="A full pinball machine in vanilla JS: real physics, chime-box scoring, drop targets, a spinner, and THE EXPRESS. Clear track, full speed.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tgilbert14.github.io/highball/">
+<meta property="og:image" content="https://tgilbert14.github.io/highball/og-card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://tgilbert14.github.io/highball/og-card.jpg">
+<meta name="theme-color" content="#160f0a">
+<link rel="canonical" href="https://tgilbert14.github.io/highball/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23d8b25a' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23e8e2d4'/%3E%3C/svg%3E">
+</head>
+<body>
+<style>
+/* HIGHBALL — tokens. A 1978 arcade at closing time: dark varnished wood,
+   cream playfield stock, signal red and boiler blue art, incandescent amber. */
+:root {
+  --room: #160f0a;           /* the arcade */
+  --wood: #4a2f1b;           /* cabinet rails */
+  --wood-hi: #6d4527;
+  --cream: #e9ddc4;          /* playfield stock */
+  --ink: #26221c;            /* keyline art */
+  --signal: #b8352c;         /* signal red */
+  --boiler: #2a5b8f;         /* boiler blue */
+  --brass: #d8b25a;          /* posts + trim */
+  --lamp: #ffb84d;           /* incandescent */
+  --lamp-hot: #ffe9b8;
+  --seg: #ffb02e;            /* backglass 7-seg amber */
+  --seg-dim: #4a2c10;
+  --focus: #8fd0ff;
+
+  --mono: 'Consolas', 'SF Mono', monospace;
+  --serif: Georgia, serif;
+}
+
+
+/* HIGHBALL — shell. The machine stands in a dark room: backbox above,
+   playfield below, two flipper buttons on the cabinet sides. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--room);
+  color: var(--cream);
+  font-family: var(--serif);
+  overflow: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(100vmax 70vmax at 50% 8%, rgba(255,184,77,.06) 0%, transparent 55%),
+    radial-gradient(90vmax 90vmax at 50% 118%, #000 0%, transparent 62%);
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+a.skip:focus-visible {
+  width: auto; height: auto; clip-path: none;
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 60;
+  background: var(--wood); color: var(--cream);
+  font-variant: small-caps; letter-spacing: .14em; text-decoration: none;
+  padding: 9px 16px; border: 1px solid var(--brass);
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+
+/* ---- masthead ---- */
+.masthead {
+  position: fixed; top: 22px; left: 28px; z-index: 30;
+}
+.masthead .eyebrow {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .34em;
+  color: #7a6a55;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.masthead h1 {
+  font-size: clamp(20px, 3vmin, 28px);
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: .16em;
+}
+.masthead .sub {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .24em;
+  color: var(--brass);
+  margin-top: 5px;
+  text-transform: uppercase;
+}
+
+/* ---- the machine ---- */
+.machine {
+  position: fixed; inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+}
+.table {
+  position: relative;
+  height: min(96vh, 96svh);
+  aspect-ratio: 450 / 1100;   /* backbox + playfield, portrait */
+  max-width: 96vw;
+}
+#pf {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 40px 90px rgba(0,0,0,.8), 0 0 0 1px #241812;
+  touch-action: none;
+}
+
+/* cabinet flipper buttons: giant side touch zones on coarse pointers */
+.flip-zone {
+  position: fixed; top: 0; bottom: 0; width: 34vw;
+  z-index: 20; border: 0; background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  display: none;
+  color: transparent;
+}
+.flip-zone.left { left: 0; }
+.flip-zone.right { right: 0; }
+@media (pointer: coarse) {
+  .flip-zone { display: block; }
+}
+.flip-zone:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+
+/* ---- the deck ---- */
+.deck {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; z-index: 30;
+}
+.deck button {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .24em; text-transform: uppercase;
+  color: #b9a988;
+  background: rgba(36,24,18,.78);
+  border: 1px solid #4a3222;
+  border-radius: 999px;
+  padding: 9px 16px 8px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.deck button:hover { color: var(--cream); border-color: var(--brass); }
+.deck button[aria-pressed="true"] { color: var(--lamp); border-color: var(--brass); }
+.deck button[aria-pressed="true"]::before { content: '\25CF\2002'; font-size: 7px; vertical-align: 2px; }
+.deck button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* the plunger: a real knob over the shooter lane */
+.plunge {
+  position: absolute;
+  right: 0.2%; bottom: 1%;
+  width: 8.5%; height: 7%;
+  border: 0; cursor: grab;
+  border-radius: 40% 40% 46% 46%;
+  background:
+    radial-gradient(circle at 42% 30%, #e05545 0%, #a02a20 55%, #571510 100%);
+  box-shadow: 0 4px 12px rgba(0,0,0,.6), inset 0 2px 3px rgba(255,255,255,.35);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  z-index: 20;
+}
+.plunge::after { content: ''; position: absolute; inset: -14px; } /* fat thumb target */
+.plunge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.plunge.pulled { transform: translateY(14%); }
+
+/* ---- the apron cards (the machine explains itself, like machines did) ---- */
+.cards {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  align-content: center;
+  gap: 14px;
+  background: rgba(10,6,4,.72);
+  backdrop-filter: blur(3px);
+  padding: 4vmin;
+}
+.cards .card {
+  width: min(430px, 92vw);
+  background: linear-gradient(175deg, #f2ead6, #e2d5b8);
+  color: #33291d;
+  border-radius: 4px;
+  border: 1.5px solid #b8352c;
+  outline: 1px solid #d8c9a8;
+  outline-offset: -6px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.65);
+  padding: 16px 22px 14px;
+  transform: rotate(-.4deg);
+}
+.cards .card + .card { transform: rotate(.5deg); }
+.cards h2 {
+  font-variant: small-caps;
+  font-size: 15px; letter-spacing: .18em;
+  color: #8d2a22;
+  border-bottom: 1px solid #c8b795;
+  padding-bottom: 6px; margin-bottom: 8px;
+  font-weight: 600;
+}
+.cards ol { list-style: none; }
+.cards li {
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 2px 0;
+}
+.cards kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: #fff9ec;
+  border: 1px solid #c8b795;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 5px;
+}
+.cards strong { color: #8d2a22; letter-spacing: .06em; }
+.card-close {
+  font-family: var(--mono);
+  font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+  color: var(--room);
+  background: var(--brass);
+  border: 0; border-radius: 999px;
+  padding: 12px 34px 11px;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0,0,0,.5);
+}
+.card-close:hover { background: var(--lamp-hot); }
+.card-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+/* ---- arrival ---- */
+.masthead, .deck { opacity: 1; transition: opacity 1.2s ease .2s; }
+body.arriving .masthead, body.arriving .deck { opacity: 0; }
+
+/* ---- noscript ---- */
+.brochure {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  background: var(--room);
+  text-align: center;
+  padding: 5vmin;
+}
+.brochure svg { width: min(50vmin, 300px); height: auto; margin-bottom: 4vmin; }
+.brochure p {
+  font-variant: small-caps; letter-spacing: .18em;
+  color: #b9a988; font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masthead, .deck { transition: none; }
+}
+@media (forced-colors: active) {
+  .deck button { border: 1px solid ButtonText; }
+  .deck button[aria-pressed="true"] { border: 3px double Highlight; forced-color-adjust: none; color: Highlight; }
+}
+
+@media (max-width: 560px) {
+  .masthead { top: 10px; left: 14px; }
+  .masthead h1 { font-size: 17px; }
+  .masthead .sub { display: none; }
+  .machine { padding: 4px; }
+  .table { height: min(97vh, 97svh); }
+  .deck { bottom: 8px; }
+  .deck button { padding: 7px 12px 6px; }
+}
+
+</style>
+<a class="sr-only skip" href="#deck">Skip to controls</a>
+
+<header class="masthead">
+  <p class="eyebrow">Desert Data Labs</p>
+  <h1>Highball</h1>
+  <p class="sub" id="sub-line">Clear track · Full speed</p>
+</header>
+
+<main class="machine">
+  <div class="table">
+    <canvas id="pf" aria-hidden="true"></canvas>
+    <button id="plunge" class="plunge" disabled aria-label="Plunger. Hold to pull, release to launch."></button>
+  </div>
+
+  <button class="flip-zone left" id="flip-left" disabled aria-label="Left flipper"></button>
+  <button class="flip-zone right" id="flip-right" disabled aria-label="Right flipper"></button>
+
+  <nav class="deck" id="deck" aria-label="Game and sound">
+    <button id="start-btn" disabled>Start</button>
+    <button id="cards-toggle" disabled aria-expanded="false" aria-controls="cards">Cards</button>
+    <button id="sound-toggle" disabled aria-pressed="false">Sound</button>
+  </nav>
+
+  <section class="cards" id="cards" aria-label="Apron cards" hidden>
+    <div class="card">
+      <h2>Highball · Instructions</h2>
+      <ol>
+        <li>Three balls per game.</li>
+        <li>R·A·I·L bank advances the bonus multiplier. Complete it to relight.</li>
+        <li>The spinner stokes the boiler. A full head of steam starts <strong>THE EXPRESS</strong> — all scores double while the bell rings.</li>
+        <li>Lit lanes score 1,000. Flippers change the lit lane.</li>
+        <li>Replay at 60,000. The knocker will let you know.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h2>Operator's card</h2>
+      <ol>
+        <li>Flippers — <kbd>←</kbd> <kbd>→</kbd>, or tap the sides.</li>
+        <li>Plunger — hold <kbd>Space</kbd> or the plunger itself; release to launch.</li>
+        <li>Nudge — <kbd>A</kbd> <kbd>W</kbd> <kbd>D</kbd>, gently. The tilt bob is watching.</li>
+        <li>Start — <kbd>Enter</kbd>, or the button below.</li>
+      </ol>
+    </div>
+    <button id="cards-close" class="card-close">Play</button>
+  </section>
+
+  <p class="sr-only" role="status" aria-live="polite" id="sr-status"></p>
+
+  <noscript>
+    <div class="brochure">
+      <div>
+        <svg viewBox="0 0 200 340" role="img" aria-label="A pinball table: flippers, slingshots, bumpers, and a ball in play.">
+          <rect x="8" y="8" width="184" height="324" rx="10" fill="#e9ddc4" stroke="#4a2f1b" stroke-width="6"/>
+          <circle cx="70" cy="90" r="17" fill="none" stroke="#b8352c" stroke-width="5"/>
+          <circle cx="130" cy="90" r="17" fill="none" stroke="#2a5b8f" stroke-width="5"/>
+          <circle cx="100" cy="140" r="17" fill="none" stroke="#b8352c" stroke-width="5"/>
+          <path d="M45 240 L75 262" stroke="#26221c" stroke-width="9" stroke-linecap="round"/>
+          <path d="M155 240 L125 262" stroke="#26221c" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="152" cy="180" r="8" fill="#26221c"/>
+        </svg>
+        <p>A 1978 solid-state pinball table with real physics.<br>Three balls, one Express. JavaScript keeps the ball in play.</p>
+      </div>
+    </div>
+  </noscript>
+</main>
+
+<script>
+'use strict';
+/* HIGHBALL — boot. One namespace, one rAF ticker, storage with a seatbelt. */
+const H = {};
+
+H.store = {
+  get(k, d) { try { const v = localStorage.getItem('hb-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('hb-' + k, JSON.stringify(v)); } catch { } },
+};
+
+H.rm = matchMedia('(prefers-reduced-motion: reduce)');
+H.DPR = () => Math.min(devicePixelRatio || 1, 2);
+
+H.ticker = (() => {
+  const tasks = new Set();
+  let rafId = null, last = 0;
+  function frame(now) {
+    rafId = null;
+    const dt = Math.min(50, now - last) || 16; last = now;
+    for (const t of tasks) { if (t(dt, now) === false) tasks.delete(t); }
+    if (tasks.size && !document.hidden) rafId = requestAnimationFrame(frame);
+  }
+  function kick() { if (rafId === null && tasks.size && !document.hidden) { last = performance.now(); rafId = requestAnimationFrame(frame); } }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+  return { add(t) { tasks.add(t); kick(); return () => tasks.delete(t); }, kick };
+})();
+
+H.TAU = Math.PI * 2;
+H.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+H.lerp = (a, b, t) => a + (b - a) * t;
+H.mulberry = (seed) => () => {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+};
+
+H.say = (msg) => { const el = document.getElementById('sr-status'); if (el) el.textContent = msg; };
+
+
+/* HIGHBALL — the table. Playfield space is 450x932 (y down), with a 168-unit
+   backbox drawn above it (canvas total 450x1100). Every collider is a segment
+   or a circle: the top arch and orbit guide are polylines, the flippers are
+   rotating capsules, the drop targets are segments that can die.
+
+   Layout, top to bottom: shooter lane up the right side, over the one-way
+   gate, around the arch — a hard plunge rides the full orbit to the spinner,
+   a soft one drops into the three lit lanes. Three pops underneath, the
+   R·A·I·L drop bank on the right, slings and flippers at the bottom. */
+H.geo = (() => {
+  const W = 450, PH = 932, BB = 168;      /* playfield, backbox */
+  const seg = (x1, y1, x2, y2, kind, opts) => ({ x1, y1, x2, y2, kind: kind || 'wall', ...opts });
+
+  const segs = [];
+
+  /* outer walls — the outlane channels end in open floor: the drain is real */
+  segs.push(seg(18, 210, 18, 810));                       /* left wall */
+  segs.push(seg(402, 196, 402, 810));                     /* right playfield wall (shooter lane inner) */
+  segs.push(seg(434, 196, 434, 905));                     /* shooter lane outer */
+  segs.push(seg(404, 905, 434, 905, 'floor'));            /* lane floor under the plunger */
+
+  /* the arch: one sweep from the left wall over the top to the lane outer */
+  const AC = [226, 210], AR = 208;
+  {
+    let prev = null;
+    for (let i = 0; i <= 28; i++) {
+      const a = Math.PI - (i / 28) * Math.PI;
+      const p = [AC[0] + Math.cos(a) * AR, AC[1] - Math.sin(a) * AR];
+      if (prev) segs.push(seg(prev[0], prev[1], p[0], p[1], 'arch'));
+      prev = p;
+    }
+  }
+
+  /* orbit inner guide: concentric, leaves a 58-unit channel; ends mid-top */
+  {
+    const R2 = 150;
+    let prev = null;
+    for (let i = 0; i <= 14; i++) {
+      const a = Math.PI - (i / 14) * (Math.PI * 0.44); /* 180deg -> ~101deg */
+      const p = [AC[0] + Math.cos(a) * R2, AC[1] - Math.sin(a) * R2];
+      if (prev) segs.push(seg(prev[0], prev[1], p[0], p[1], 'guide'));
+      prev = p;
+    }
+    segs.push(seg(76, 210, 76, 420, 'guide'));            /* channel wall continues down */
+    segs.push(seg(76, 420, 96, 470, 'guide'));            /* and flares open */
+  }
+
+  /* top rollover lane guides (three lanes between four fingers) */
+  for (const x of [190, 250, 310]) segs.push(seg(x, 74, x, 148, 'finger'));
+  const lanes = [
+    { x0: 152, x1: 190, cx: 171, sensorY: 130 },
+    { x0: 190, x1: 250, cx: 220, sensorY: 130 },
+    { x0: 250, x1: 310, cx: 280, sensorY: 130 },
+  ];
+
+  /* slingshots: the diagonal face kicks */
+  const slings = [
+    { face: seg(120, 750, 92, 688, 'sling'), back: [seg(92, 688, 92, 762), seg(92, 762, 120, 750)], nx: 1, ny: -0.45, cx: 101, cy: 733 },
+    { face: seg(330, 750, 358, 688, 'sling'), back: [seg(358, 688, 358, 762), seg(358, 762, 330, 750)], nx: -1, ny: -0.45, cx: 349, cy: 733 },
+  ];
+  for (const s of slings) segs.push(s.face, ...s.back);
+
+  /* in/outlane guides + the floors that feed the flippers */
+  segs.push(seg(54, 690, 54, 806));                       /* left outlane guide */
+  segs.push(seg(54, 806, 142, 846, 'floor'));             /* left inlane floor */
+  segs.push(seg(92, 762, 146, 840));                      /* left sling wall down to the flipper */
+  segs.push(seg(366, 690, 366, 806));                     /* right outlane guide */
+  segs.push(seg(366, 806, 308, 846, 'floor'));            /* right inlane floor */
+  segs.push(seg(358, 762, 304, 840));                     /* right sling wall */
+
+  /* the R·A·I·L drop bank: four targets on the right, facing the field */
+  const targets = [
+    { id: 0, letter: 'R', seg: seg(382, 412, 382, 444, 'target'), up: true },
+    { id: 1, letter: 'A', seg: seg(382, 452, 382, 484, 'target'), up: true },
+    { id: 2, letter: 'I', seg: seg(382, 492, 382, 524, 'target'), up: true },
+    { id: 3, letter: 'L', seg: seg(382, 532, 382, 564, 'target'), up: true },
+  ];
+
+  /* one-way gate at the shooter lane top: playfield side bounces, lane side passes */
+  const gate = seg(402, 196, 434, 178, 'gate');
+
+  /* pop bumpers */
+  const pops = [
+    { x: 150, y: 296, r: 27 },
+    { x: 286, y: 268, r: 27 },
+    { x: 216, y: 376, r: 27 },
+  ];
+
+  /* brass posts (small circles) guarding lanes and gaps */
+  const posts = [
+    { x: 54, y: 690, r: 7 }, { x: 92, y: 688, r: 7 },
+    { x: 366, y: 690, r: 7 }, { x: 358, y: 688, r: 7 },
+    { x: 152, y: 74, r: 7 }, { x: 310, y: 74, r: 7 },
+    { x: 382, y: 404, r: 6 }, { x: 382, y: 572, r: 6 },
+  ];
+
+  /* flippers: pivot, length, capsule radius, rest/stroke angles (radians) */
+  const flippers = [
+    { pivot: [146, 844], len: 68, r: 9.5, rest: 0.46, stroke: -0.42, side: 1, a: 0.46, va: 0 },
+    { pivot: [304, 844], len: 68, r: 9.5, rest: Math.PI - 0.46, stroke: Math.PI + 0.42, side: -1, a: Math.PI - 0.46, va: 0 },
+  ];
+
+  /* the spinner: lives in the left orbit channel */
+  const spinner = { x: 47, y: 330, halfW: 26, spin: 0, vspin: 0 };
+
+  /* insert lamps (drawn as warm glass in the art; lit from the rules) */
+  const inserts = {
+    lanes: lanes.map(l => ({ x: l.cx, y: 158, r: 9 })),
+    bonus: [{ x: 226, y: 560, r: 10, label: '2×' }, { x: 226, y: 596, r: 10, label: '3×' }, { x: 226, y: 632, r: 10, label: '5×' }],
+    express: { x: 226, y: 448, r: 15 },
+    shootAgain: { x: 226, y: 812, r: 10 },
+    rail: targets.map((t, i) => ({ x: 356, y: 428 + i * 40, r: 7 })),
+  };
+
+  /* ---------- the art ---------- */
+  function bakePlayfield(ctx, s) {
+    /* base stock */
+    ctx.save();
+    ctx.scale(s, s);
+    const g = ctx.createLinearGradient(0, 0, 0, PH);
+    g.addColorStop(0, '#eee2ca'); g.addColorStop(1, '#e2d4b4');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, PH);
+
+    /* the top corners beyond the arch are cabinet, not playfield */
+    ctx.fillStyle = '#5c1f18';
+    ctx.fillRect(0, 0, W, 216);
+
+    /* the desert horizon under the arch: mesas and a signal sunset */
+    ctx.save();
+    ctx.beginPath(); ctx.arc(AC[0], AC[1], AR - 4, Math.PI, 0); ctx.closePath(); ctx.clip();
+    const sky = ctx.createLinearGradient(0, 0, 0, 215);
+    sky.addColorStop(0, '#f3c88a'); sky.addColorStop(.7, '#e8a05e'); sky.addColorStop(1, '#d8875a');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, 215);
+    ctx.fillStyle = '#e8b06a';
+    ctx.beginPath(); ctx.arc(226, 152, 38, 0, H.TAU); ctx.fill(); /* the low sun, haloed */
+    ctx.fillStyle = '#f3d49a';
+    ctx.beginPath(); ctx.arc(226, 152, 27, 0, H.TAU); ctx.fill();
+    /* stepped mesa silhouettes */
+    ctx.fillStyle = '#a4543a';
+    for (const [mx, mw, mh] of [[58, 96, 44], [206, 66, 28], [344, 116, 50]]) {
+      ctx.beginPath();
+      ctx.moveTo(mx - mw / 2 - 22, 212);
+      ctx.lineTo(mx - mw / 2 - 8, 212 - mh * 0.55);
+      ctx.lineTo(mx - mw / 2, 212 - mh * 0.55);
+      ctx.lineTo(mx - mw / 2 + 8, 212 - mh);
+      ctx.lineTo(mx + mw / 2 - 8, 212 - mh);
+      ctx.lineTo(mx + mw / 2, 212 - mh * 0.6);
+      ctx.lineTo(mx + mw / 2 + 10, 212 - mh * 0.6);
+      ctx.lineTo(mx + mw / 2 + 24, 212);
+      ctx.closePath(); ctx.fill();
+    }
+    /* a far train crossing the middle distance */
+    ctx.fillStyle = 'rgba(74,47,27,.7)';
+    ctx.fillRect(130, 196, 190, 4);
+    ctx.fillRect(150, 188, 30, 8); ctx.fillRect(186, 188, 26, 8); ctx.fillRect(218, 188, 26, 8);
+    ctx.fillRect(142, 184, 12, 12);
+    ctx.restore();
+
+    /* rails run from the flippers to the horizon */
+    ctx.strokeStyle = 'rgba(74,47,27,.5)';
+    ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(196, 700); ctx.lineTo(219, 232); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(256, 700); ctx.lineTo(233, 232); ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let i = 0; i < 16; i++) {
+      const t = i / 16;
+      const y = 700 - t * 460;
+      const half = 42 - t * 32;
+      ctx.beginPath(); ctx.moveTo(226 - half, y); ctx.lineTo(226 + half, y); ctx.stroke();
+    }
+
+    /* pinstripe keylines follow the walls */
+    ctx.strokeStyle = '#b8352c';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(AC[0], AC[1], AR - 10, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = '#2a5b8f';
+    ctx.beginPath(); ctx.arc(AC[0], AC[1], AR - 17, Math.PI, 0); ctx.stroke();
+    ctx.strokeStyle = 'rgba(42,91,143,.55)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (const sg of segs) {
+      if (sg.kind !== 'wall' && sg.kind !== 'guide' && sg.kind !== 'finger' && sg.kind !== 'floor') continue;
+      ctx.beginPath(); ctx.moveTo(sg.x1, sg.y1); ctx.lineTo(sg.x2, sg.y2); ctx.stroke();
+    }
+    /* lane fingers wear red rubber tips */
+    ctx.fillStyle = '#b8352c';
+    for (const x of [190, 250, 310]) {
+      ctx.beginPath(); ctx.arc(x, 74, 5, 0, H.TAU); ctx.fill();
+      ctx.beginPath(); ctx.arc(x, 148, 5, 0, H.TAU); ctx.fill();
+    }
+    /* slingshot bodies: cream kicker with red rubber on the working face */
+    for (const s of slings) {
+      ctx.beginPath();
+      ctx.moveTo(s.face.x1, s.face.y1);
+      ctx.lineTo(s.face.x2, s.face.y2);
+      ctx.lineTo(s.back[1].x1, s.back[1].y1);
+      ctx.closePath();
+      ctx.fillStyle = '#e9ddc4';
+      ctx.fill();
+      ctx.strokeStyle = '#8d2a22'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = '#b8352c'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s.face.x1, s.face.y1); ctx.lineTo(s.face.x2, s.face.y2); ctx.stroke();
+    }
+    /* the shooter lane wears the cabinet tone */
+    ctx.fillStyle = 'rgba(74,47,27,.14)';
+    ctx.fillRect(404, 196, 30, 710);
+
+    /* lane letters + RAIL letters + wordmarks */
+    ctx.fillStyle = '#8d2a22';
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.textAlign = 'center';
+    for (const t of targets) ctx.fillText(t.letter, 352, (t.seg.y1 + t.seg.y2) / 2 + 8);
+    ctx.font = 'small-caps 700 26px Georgia, serif';
+    ctx.fillStyle = 'rgba(141,42,34,.85)';
+    ctx.fillText('THE EXPRESS', 226, 492);
+    ctx.font = 'small-caps 15px Georgia, serif';
+    ctx.fillStyle = 'rgba(38,34,28,.62)';
+    ctx.fillText('shoot again', 226, 840);
+    ctx.fillText('bonus', 226, 528);
+
+    /* wood rails outside the field */
+    const wood = ctx.createLinearGradient(0, 0, 18, 0);
+    wood.addColorStop(0, '#3a2413'); wood.addColorStop(1, '#6d4527');
+    ctx.fillStyle = wood; ctx.fillRect(0, 0, 18, PH);
+    const wood2 = ctx.createLinearGradient(434, 0, 450, 0);
+    wood2.addColorStop(0, '#6d4527'); wood2.addColorStop(1, '#3a2413');
+    ctx.fillStyle = wood2; ctx.fillRect(434, 0, 16, PH);
+
+    /* the apron: two printed cards, like the real thing */
+    ctx.fillStyle = '#b8352c';
+    ctx.beginPath();
+    ctx.moveTo(18, 862); ctx.lineTo(180, 918); ctx.lineTo(270, 918); ctx.lineTo(434, 862);
+    ctx.lineTo(434, 932); ctx.lineTo(18, 932); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#8d2a22'; ctx.lineWidth = 2; ctx.stroke();
+    for (const [cx, label] of [[92, 'INSTRUCTIONS'], [358, 'CONTROLS']]) {
+      ctx.save();
+      ctx.translate(cx, 897);
+      ctx.rotate(cx < 226 ? 0.115 : -0.115);
+      ctx.fillStyle = '#f2ead6';
+      ctx.fillRect(-34, -19, 68, 38);
+      ctx.strokeStyle = '#8d2a22'; ctx.lineWidth = 1.5;
+      ctx.strokeRect(-31, -16, 62, 32);
+      ctx.fillStyle = '#8d2a22';
+      ctx.font = '600 6.5px Georgia, serif';
+      ctx.fillText(label, 0, -8);
+      ctx.fillStyle = 'rgba(51,41,29,.8)';
+      for (let i = 0; i < 4; i++) ctx.fillRect(-26, -3 + i * 4, 52 - (i === 3 ? 18 : 0), 1.4);
+      ctx.restore();
+    }
+
+    /* drain arrows on the outlanes */
+    ctx.fillStyle = 'rgba(141,42,34,.5)';
+    ctx.font = '13px Georgia, serif';
+    ctx.fillText('▼', 36, 742); ctx.fillText('▼', 384, 742);
+    ctx.restore();
+  }
+
+  function bakeBackbox(ctx, s) {
+    ctx.save();
+    ctx.scale(s, s);
+    /* cabinet head */
+    const g = ctx.createLinearGradient(0, 0, 0, BB);
+    g.addColorStop(0, '#8d2a22'); g.addColorStop(1, '#6f1f19');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, BB);
+    ctx.strokeStyle = '#3a2413'; ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, W - 8, BB - 8);
+
+    /* marque */
+    ctx.fillStyle = '#f2ead6';
+    ctx.font = 'small-caps 700 44px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('HIGHBALL', 226, 52);
+    ctx.font = 'small-caps 12px Georgia, serif';
+    ctx.fillStyle = '#e8c98f';
+    ctx.fillText('clear track · full speed', 226, 72);
+
+    /* the locomotive steams under the marque, headed for the score */
+    ctx.save();
+    ctx.translate(30, 62);
+    ctx.fillStyle = '#26221c';
+    ctx.fillRect(0, -8, 34, 10);                                   /* boiler */
+    ctx.fillRect(34, -14, 12, 16);                                 /* cab */
+    ctx.fillRect(6, -14, 5, 6);                                    /* stack */
+    ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(-7, 8); ctx.lineTo(0, 8); ctx.closePath(); ctx.fill(); /* cowcatcher */
+    for (const wx of [7, 20, 33, 42]) {
+      ctx.beginPath(); ctx.arc(wx, 6, 3.6, 0, H.TAU); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(242,234,214,.75)';
+    for (const [px, py, pr] of [[4, -18, 2.5], [-2, -23, 3.2], [-9, -27, 4]]) {
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, H.TAU); ctx.fill();  /* the plume */
+    }
+    ctx.restore();
+
+    /* score glass: amber seven-segment windows (digits drawn live) */
+    ctx.fillStyle = '#1b0d08';
+    ctx.fillRect(70, 88, 312, 46);
+    ctx.strokeStyle = '#d8b25a'; ctx.lineWidth = 2;
+    ctx.strokeRect(70, 88, 312, 46);
+    ctx.fillRect(70, 88, 0, 0);
+    ctx.fillStyle = '#1b0d08';
+    ctx.fillRect(96, 140, 60, 20); ctx.fillRect(296, 140, 60, 20);
+    ctx.strokeRect(96, 140, 60, 20); ctx.strokeRect(296, 140, 60, 20);
+    ctx.fillStyle = '#e8c98f';
+    ctx.font = 'small-caps 10px Georgia, serif';
+    ctx.fillText('ball', 126, 136); ctx.fillText('best', 326, 136);
+    ctx.restore();
+  }
+
+  return { W, PH, BB, segs, lanes, slings, targets, gate, pops, posts, flippers, spinner, inserts, AC, AR, bakePlayfield, bakeBackbox };
+})();
+
+
+/* HIGHBALL — physics. A fixed 240 Hz substep world: at the speed cap the
+   ball moves less than its own radius per step, so nothing tunnels. The
+   flippers are kinematic capsules whose SURFACE VELOCITY does the hitting —
+   a moving flipper transfers real momentum, a resting one just cradles.
+
+   Everything eventful lands in an event queue the rules engine drains. */
+H.phys = (() => {
+  const GEO = H.geo;
+  const G = 1680;             /* gravity along the glass, u/s^2 (a 6.5-degree table) */
+  const DT = 1 / 240;
+  const R = 11;               /* the ball */
+  const VMAX = 2400;
+
+  const ball = { x: 418, y: 880, vx: 0, vy: 0, active: false };
+  const events = [];
+  const cooldowns = new Map();
+  const emit = (type, data, cdKey, cdMs) => {
+    if (cdKey) {
+      const t = performance.now();
+      if ((cooldowns.get(cdKey) || 0) > t) return;
+      cooldowns.set(cdKey, t + (cdMs || 90));
+    }
+    events.push({ type, ...data });
+  };
+
+  /* ---------- helpers ---------- */
+  function hitSeg(sg, rest, grip) {
+    const dx = sg.x2 - sg.x1, dy = sg.y2 - sg.y1;
+    const len2 = dx * dx + dy * dy;
+    let t = ((ball.x - sg.x1) * dx + (ball.y - sg.y1) * dy) / len2;
+    t = H.clamp(t, 0, 1);
+    const px = sg.x1 + dx * t, py = sg.y1 + dy * t;
+    let nx = ball.x - px, ny = ball.y - py;
+    const d2 = nx * nx + ny * ny;
+    if (d2 >= R * R || d2 === 0) return false;
+    const d = Math.sqrt(d2);
+    nx /= d; ny /= d;
+    /* push out + reflect */
+    ball.x += nx * (R - d);
+    ball.y += ny * (R - d);
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) {
+      ball.vx -= (1 + rest) * vn * nx;
+      ball.vy -= (1 + rest) * vn * ny;
+      /* tangential drag: rails scrub a little speed */
+      ball.vx *= grip; ball.vy *= grip;
+    }
+    return true;
+  }
+
+  function hitCircle(cx, cy, cr, rest) {
+    let nx = ball.x - cx, ny = ball.y - cy;
+    const rr = cr + R;
+    const d2 = nx * nx + ny * ny;
+    if (d2 >= rr * rr || d2 === 0) return false;
+    const d = Math.sqrt(d2);
+    nx /= d; ny /= d;
+    ball.x = cx + nx * rr;
+    ball.y = cy + ny * rr;
+    const vn = ball.vx * nx + ball.vy * ny;
+    if (vn < 0) {
+      ball.vx -= (1 + rest) * vn * nx;
+      ball.vy -= (1 + rest) * vn * ny;
+    }
+    return { nx, ny };
+  }
+
+  /* the flippers: capsule from pivot along current angle */
+  function hitFlipper(f) {
+    const c = Math.cos(f.a), s = Math.sin(f.a);
+    const tipX = f.pivot[0] + c * f.len, tipY = f.pivot[1] + s * f.len;
+    const dx = tipX - f.pivot[0], dy = tipY - f.pivot[1];
+    const len2 = dx * dx + dy * dy;
+    let t = ((ball.x - f.pivot[0]) * dx + (ball.y - f.pivot[1]) * dy) / len2;
+    t = H.clamp(t, 0, 1);
+    const px = f.pivot[0] + dx * t, py = f.pivot[1] + dy * t;
+    let nx = ball.x - px, ny = ball.y - py;
+    const rr = f.r + R;
+    const d2 = nx * nx + ny * ny;
+    if (d2 >= rr * rr || d2 === 0) return false;
+    const d = Math.sqrt(d2);
+    nx /= d; ny /= d;
+    ball.x = px + nx * rr;
+    ball.y = py + ny * rr;
+    /* surface velocity at the contact: omega x r */
+    const rx = px - f.pivot[0], ry = py - f.pivot[1];
+    const svx = -f.va * ry, svy = f.va * rx;
+    let rvx = ball.vx - svx, rvy = ball.vy - svy;
+    const vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      const rest = 0.42;
+      rvx -= (1 + rest) * vn * nx;
+      rvy -= (1 + rest) * vn * ny;
+      ball.vx = rvx + svx;
+      ball.vy = rvy + svy;
+      if (Math.abs(f.va) > 1) emit('flipperHit', {}, 'fh', 60);
+    }
+    return true;
+  }
+
+  /* ---------- per-substep ---------- */
+  let prevY = ball.y, prevX = ball.x;
+
+  function substep() {
+    if (!ball.active) return;
+    prevX = ball.x; prevY = ball.y;
+    ball.vy += G * DT;
+    const sp2 = ball.vx * ball.vx + ball.vy * ball.vy;
+    if (sp2 > VMAX * VMAX) {
+      const k = VMAX / Math.sqrt(sp2);
+      ball.vx *= k; ball.vy *= k;
+    }
+    ball.x += ball.vx * DT;
+    ball.y += ball.vy * DT;
+
+    /* walls + guides (+ the one-way gate: solid only from the playfield side) */
+    for (const sg of GEO.segs) {
+      if (sg.kind === 'sling') continue; /* handled with the kick below */
+      hitSeg(sg, sg.kind === 'arch' || sg.kind === 'guide' ? 0.42 : 0.5, 0.998);
+    }
+    {
+      const g = GEO.gate;
+      const cross = (ball.x - g.x1) * (g.y2 - g.y1) - (ball.y - g.y1) * (g.x2 - g.x1);
+      if (cross > 0) { /* above the gate flap: it is a wall; from the lane it swings open */
+        if (hitSeg(g, 0.3, 0.99)) emit('gate', {}, 'gate', 300);
+      }
+    }
+
+    /* slings: the face kicks like a mule — ONCE per visit, not per substep */
+    const tNow = performance.now();
+    for (let i = 0; i < GEO.slings.length; i++) {
+      const s = GEO.slings[i];
+      if (hitSeg(s.face, 0.4, 1)) {
+        if (tNow - (s._k || 0) > 120) {
+          s._k = tNow;
+          const n = Math.hypot(s.nx, s.ny);
+          ball.vx += (s.nx / n) * 480;
+          ball.vy += (s.ny / n) * 480;
+          emit('sling', { i }, 'sling' + i, 130);
+        }
+      }
+      for (const b of s.back) hitSeg(b, 0.4, 0.998);
+    }
+
+    /* pops: contact fires a radial kick — the kick itself is cooled down,
+       or two close walls turn a bumper into a perpetual-motion machine */
+    for (let i = 0; i < GEO.pops.length; i++) {
+      const p = GEO.pops[i];
+      const hit = hitCircle(p.x, p.y, p.r, 0.4);
+      if (hit && tNow - (p._k || 0) > 100) {
+        p._k = tNow;
+        const sp = Math.hypot(ball.vx, ball.vy);
+        const boost = Math.max(sp * 0.9, 520);
+        ball.vx = hit.nx * boost;
+        ball.vy = hit.ny * boost;
+        emit('pop', { i }, 'pop' + i, 70);
+      }
+    }
+
+    /* posts */
+    for (const p of GEO.posts) hitCircle(p.x, p.y, p.r, 0.72);
+
+    /* drop targets: standing ones are walls that die when struck */
+    for (const t of GEO.targets) {
+      if (!t.up) continue;
+      if (hitSeg(t.seg, 0.35, 0.99)) {
+        t.up = false;
+        emit('target', { id: t.id });
+      }
+    }
+
+    /* flippers */
+    for (const f of GEO.flippers) hitFlipper(f);
+
+    /* ---------- sensors (no collision, just witnesses) ---------- */
+    /* top lanes */
+    for (let i = 0; i < GEO.lanes.length; i++) {
+      const l = GEO.lanes[i];
+      if (prevY < l.sensorY && ball.y >= l.sensorY && ball.x > l.x0 && ball.x < l.x1) {
+        emit('lane', { i }, 'lane' + i, 400);
+      }
+    }
+    /* the spinner: crossing its line in the orbit channel spins it */
+    {
+      const s = GEO.spinner;
+      const crossed = (prevY < s.y && ball.y >= s.y) || (prevY > s.y && ball.y <= s.y);
+      if (crossed && ball.x < 80) {
+        s.vspin = H.clamp(Math.abs(ball.vy) * 0.045, 6, 46) * (ball.vy > 0 ? 1 : -1);
+        emit('spinnerEngage', {}, 'spinE', 200);
+      }
+    }
+    /* in/outlanes */
+    if (prevY < 820 && ball.y >= 820) {
+      if (ball.x > 54 && ball.x < 100) emit('inlane', { side: 0 }, 'in0', 500);
+      if (ball.x > 350 && ball.x < 366) emit('inlane', { side: 1 }, 'in1', 500);
+      if (ball.x < 54) emit('outlane', { side: 0 }, 'out0', 500);
+      if (ball.x > 366 && ball.x < 404) emit('outlane', { side: 1 }, 'out1', 500);
+    }
+
+    /* the drain (the shooter lane is not the drain) */
+    if (ball.y > 898 && ball.x < 404) {
+      ball.active = false;
+      emit('drain', {});
+    }
+
+    /* anti-wedge watchdog: a ball resting anywhere that isn't a flipper
+       cradle gets a whisper of a shake — no table is perfect, ours admits it */
+    const sp = Math.abs(ball.vx) + Math.abs(ball.vy);
+    if (sp < 9 && ball.y < 820) stillFor += DT; else stillFor = 0;
+    if (stillFor > 2.2) {
+      stillFor = 0;
+      ball.vx += (ball.x > 226 ? -1 : 1) * 60;
+      ball.vy -= 90;
+    }
+  }
+  let stillFor = 0;
+
+  /* ---------- public step ---------- */
+  /* flippers advance INSIDE the substep loop: at 26 rad/s a frame-sized jump
+     teleports the blade straight past a cradled ball */
+  function advanceFlipper(f, dt) {
+    const target = f.pressed ? f.stroke : f.rest;
+    const dir = Math.sign(target - f.a);
+    const speed = f.pressed ? 26 : 14;
+    if (dir !== 0) {
+      f.va = dir * speed;
+      f.a += f.va * dt;
+      if ((dir > 0 && f.a >= target) || (dir < 0 && f.a <= target)) { f.a = target; f.va = 0; }
+    } else f.va = 0;
+  }
+
+  let acc = 0;
+  function step(dtMs) {
+    /* the spinner freewheels down (cosmetic rate is fine at frame cadence) */
+    const s = GEO.spinner;
+    if (Math.abs(s.vspin) > 0.15) {
+      const before = Math.floor(s.spin / Math.PI);
+      s.spin += s.vspin * dtMs / 1000;
+      s.vspin *= Math.pow(0.994, dtMs / (1000 / 240));
+      if (Math.floor(s.spin / Math.PI) !== before) emit('spin', {});
+    } else s.vspin = 0;
+
+    acc = Math.min(acc + dtMs / 1000, 0.08);
+    while (acc >= DT) {
+      for (const f of GEO.flippers) advanceFlipper(f, DT);
+      substep();
+      acc -= DT;
+    }
+  }
+
+  function serve() {
+    ball.x = 418; ball.y = 880;
+    ball.vx = 0; ball.vy = 0;
+    ball.active = true;
+  }
+  function launch(power) {
+    if (!ball.active) serve();
+    ball.vy = -H.clamp(900 + power * 1150, 900, 2100);
+    ball.vx = 0;
+  }
+  function nudge(dx, dy) {
+    if (!ball.active) return;
+    ball.vx += dx; ball.vy += dy;
+    emit('nudge', {});
+  }
+  function drain() { return events; }
+
+  return { ball, step, serve, launch, nudge, events, R };
+})();
+
+
+/* HIGHBALL — the rules card, executable. A 1978 solid-state brain:
+   score, bonus units × multiplier, lit lanes that move with the flippers,
+   a drop bank that advances the multiplier, a spinner that stokes the
+   boiler until THE EXPRESS doubles everything, ball save, tilt bob,
+   and the knocker at 60,000. */
+H.rules = (() => {
+  const GEO = H.geo;
+  const S = {
+    mode: 'attract',          /* attract | serve | play | bonus | over */
+    score: 0,
+    best: H.store.get('best', 0),
+    ballNum: 0, BALLS: 3,
+    bonusUnits: 0, multIx: 0, MULTS: [1, 2, 3, 5],
+    litLane: 1,
+    spins: 0, SPINS_FOR_EXPRESS: 18,
+    expressUntil: 0,
+    saveUntil: 0,
+    tiltWarn: 0, tilted: false,
+    replayGiven: false, extraBalls: 0,
+    flash: new Map(),         /* lamp key -> until (render reads) */
+    bonusAnim: null,
+  };
+
+  const now = () => performance.now();
+  const express = () => now() < S.expressUntil;
+  const flash = (key, ms) => S.flash.set(key, now() + (ms || 320));
+
+  function add(points, why) {
+    if (S.tilted) return;
+    S.score += express() ? points * 2 : points;
+    if (!S.replayGiven && S.score >= 60000) {
+      S.replayGiven = true;
+      S.extraBalls++;
+      H.snd.knocker();
+      flash('shootAgain', 2400);
+      H.say('Replay at sixty thousand. The knocker means an extra ball.');
+    }
+  }
+
+  function start() {
+    if (S.mode !== 'attract' && S.mode !== 'over') return;
+    S.mode = 'serve';
+    S.score = 0; S.ballNum = 1;
+    S.bonusUnits = 0; S.multIx = 0;
+    S.spins = 0; S.expressUntil = 0;
+    S.tiltWarn = 0; S.tilted = false;
+    S.replayGiven = false; S.extraBalls = 0;
+    for (const t of GEO.targets) t.up = true;
+    H.phys.serve();
+    H.snd.startup();
+    H.say('Ball one. Hold the plunger — or Space — and let it go.');
+  }
+
+  function launchDone() {
+    if (S.mode === 'serve') {
+      S.mode = 'play';
+      S.saveUntil = now() + 8000;
+    }
+  }
+
+  function laneChange() {
+    if (S.mode !== 'play' && S.mode !== 'serve') return;
+    S.litLane = (S.litLane + 1) % 3;
+  }
+
+  function bankReset() {
+    for (const t of GEO.targets) t.up = true;
+  }
+
+  function endOfBall() {
+    if (S.tilted) { S.tilted = false; S.tiltWarn = 0; nextBall(); return; }
+    /* bonus countdown: units x 100 x multiplier, chimed out */
+    S.mode = 'bonus';
+    const mult = S.MULTS[S.multIx];
+    const total = S.bonusUnits;
+    let counted = 0;
+    S.bonusAnim = { left: total, mult };
+    const tick = () => {
+      if (counted >= total) {
+        S.bonusAnim = null;
+        nextBall();
+        return;
+      }
+      counted++;
+      S.bonusAnim.left = total - counted;
+      S.score += 100 * mult; /* bonus is immune to express, like the real ones */
+      H.snd.chime(counted % 3);
+      setTimeout(tick, 130);
+    };
+    setTimeout(tick, 500);
+  }
+
+  function nextBall() {
+    if (S.score > S.best) { S.best = S.score; H.store.set('best', S.best); }
+    if (S.extraBalls > 0) {
+      S.extraBalls--;
+      S.mode = 'serve';
+      H.phys.serve();
+      flash('shootAgain', 1800);
+      H.say(`Same ball, again. Score ${S.score.toLocaleString()}.`);
+      return;
+    }
+    if (S.ballNum >= S.BALLS) {
+      S.mode = 'over';
+      H.snd.gameOver();
+      H.say(`Game over. Final score ${S.score.toLocaleString()}${S.score >= S.best ? ' — a new best.' : '.'}`);
+      return;
+    }
+    S.ballNum++;
+    S.bonusUnits = Math.floor(S.bonusUnits / 2); /* half the units carry, like a kind operator */
+    S.mode = 'serve';
+    H.phys.serve();
+    H.say(`Ball ${['one', 'two', 'three'][S.ballNum - 1]}. Score ${S.score.toLocaleString()}.`);
+  }
+
+  /* ---------- event pump ---------- */
+  function update() {
+    const ev = H.phys.events;
+    for (const e of ev) {
+      switch (e.type) {
+        case 'pop':
+          add(100, 'pop'); S.bonusUnits++;
+          flash('pop' + e.i, 180);
+          H.snd.pop();
+          break;
+        case 'sling':
+          add(10, 'sling');
+          flash('sling' + e.i, 160);
+          H.snd.sling();
+          break;
+        case 'target': {
+          add(500, 'target'); S.bonusUnits += 2;
+          flash('rail' + e.id, 700);
+          H.snd.target();
+          if (GEO.targets.every(t => !t.up)) {
+            if (S.multIx < S.MULTS.length - 1) S.multIx++;
+            add(3000, 'bank');
+            flash('bonus' + (S.multIx - 1), 2000);
+            H.snd.bank();
+            H.say(`Rail bank complete — bonus ${S.MULTS[S.multIx]} times.`);
+            setTimeout(bankReset, 1100);
+          }
+          break;
+        }
+        case 'lane': {
+          const lit = e.i === S.litLane;
+          add(lit ? 1000 : 500, 'lane'); S.bonusUnits += 2;
+          flash('lane' + e.i, 500);
+          H.snd.lane(lit);
+          break;
+        }
+        case 'spin': {
+          add(50, 'spin');
+          S.spins++;
+          H.snd.spin();
+          if (S.spins >= S.SPINS_FOR_EXPRESS && !express()) {
+            S.spins = 0;
+            S.expressUntil = now() + 20000;
+            H.snd.expressBell();
+            flash('express', 20000);
+            H.say('Full head of steam — THE EXPRESS. Everything doubles for twenty seconds.');
+          }
+          break;
+        }
+        case 'inlane':
+          add(500, 'inlane');
+          H.snd.rollover();
+          break;
+        case 'outlane':
+          add(1000, 'outlane');
+          H.snd.rollover();
+          break;
+        case 'flipperHit':
+          H.snd.flipperThunk();
+          break;
+        case 'gate':
+          break;
+        case 'nudge': {
+          S.tiltWarn++;
+          if (S.tiltWarn >= 3 && !S.tilted && S.mode === 'play') {
+            S.tilted = true;
+            for (const f of GEO.flippers) f.pressed = false;
+            H.snd.tiltBuzz();
+            flash('tilt', 4000);
+            H.say('Tilt. The table sulks until this ball ends.');
+          } else if (!S.tilted) {
+            H.snd.nudgeThud();
+          }
+          setTimeout(() => { S.tiltWarn = Math.max(0, S.tiltWarn - 1); }, 9000);
+          break;
+        }
+        case 'drain': {
+          if (S.mode !== 'play' && S.mode !== 'serve') break;
+          if (now() < S.saveUntil && !S.tilted) {
+            H.phys.serve();
+            S.mode = 'serve';
+            flash('shootAgain', 1600);
+            H.snd.ballSave();
+            H.say('Saved — shoot again.');
+          } else {
+            H.snd.drain();
+            endOfBall();
+          }
+          break;
+        }
+      }
+    }
+    ev.length = 0;
+  }
+
+  return { S, start, update, laneChange, launchDone, express, flash };
+})();
+
+
+/* HIGHBALL — render. The art is baked once; every frame only moves what
+   moves: lamps, flippers, targets, spinner, ball, and the amber arithmetic
+   in the backglass. */
+H.render = (() => {
+  const GEO = H.geo;
+  const cv = document.getElementById('pf');
+  const cx = cv.getContext('2d');
+  let s = 1, pfSprite = null, bbSprite = null;
+
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    const px = H.DPR();
+    cv.width = Math.round(r.width * px);
+    cv.height = Math.round(r.height * px);
+    s = cv.width / GEO.W;
+    pfSprite = document.createElement('canvas');
+    pfSprite.width = cv.width; pfSprite.height = Math.round(GEO.PH * s);
+    GEO.bakePlayfield(pfSprite.getContext('2d'), s);
+    bbSprite = document.createElement('canvas');
+    bbSprite.width = cv.width; bbSprite.height = Math.round(GEO.BB * s);
+    GEO.bakeBackbox(bbSprite.getContext('2d'), s);
+    H.ticker.kick();
+  }
+  addEventListener('resize', () => { clearTimeout(H._rzT); H._rzT = setTimeout(resize, 120); });
+
+  /* ---------- lamps ---------- */
+  function lamp(x, y, r, on, hot) {
+    if (!on) {
+      /* an unlit insert is still a lens in the wood */
+      cx.fillStyle = 'rgba(38,34,28,.18)';
+      cx.beginPath(); cx.arc(x, y, r * .85, 0, H.TAU); cx.fill();
+      return;
+    }
+    const g = cx.createRadialGradient(x, y, 0, x, y, r * 3);
+    g.addColorStop(0, hot ? 'rgba(255,233,184,1)' : 'rgba(255,184,77,.95)');
+    g.addColorStop(.4, 'rgba(255,184,77,.5)');
+    g.addColorStop(1, 'rgba(255,184,77,0)');
+    cx.fillStyle = g;
+    cx.beginPath(); cx.arc(x, y, r * 3, 0, H.TAU); cx.fill();
+    cx.fillStyle = hot ? '#fff6e0' : '#ffdf9e';
+    cx.beginPath(); cx.arc(x, y, r, 0, H.TAU); cx.fill();
+    cx.strokeStyle = 'rgba(141,42,34,.5)'; cx.lineWidth = 1.2;
+    cx.stroke();
+  }
+
+  /* ---------- seven-segment glass ---------- */
+  const SEG = { 0: [1, 1, 1, 1, 1, 1, 0], 1: [0, 1, 1, 0, 0, 0, 0], 2: [1, 1, 0, 1, 1, 0, 1], 3: [1, 1, 1, 1, 0, 0, 1], 4: [0, 1, 1, 0, 0, 1, 1], 5: [1, 0, 1, 1, 0, 1, 1], 6: [1, 0, 1, 1, 1, 1, 1], 7: [1, 1, 1, 0, 0, 0, 0], 8: [1, 1, 1, 1, 1, 1, 1], 9: [1, 1, 1, 1, 0, 1, 1] };
+  function digit(x, y, w, h, d) {
+    const t = Math.max(2, w * 0.16);
+    const L = [
+      [x, y, w, t], [x + w - t, y, t, h / 2], [x + w - t, y + h / 2, t, h / 2],
+      [x, y + h - t, w, t], [x, y + h / 2, t, h / 2], [x, y, t, h / 2],
+      [x, y + h / 2 - t / 2, w, t],
+    ];
+    const on = SEG[d] || [0, 0, 0, 0, 0, 0, 0];
+    for (let i = 0; i < 7; i++) {
+      cx.fillStyle = on[i] ? '#ffb02e' : 'rgba(74,44,16,.5)';
+      cx.fillRect(L[i][0], L[i][1], L[i][2], L[i][3]);
+    }
+  }
+  function glassNumber(n, cxr, cyr, dw, dh, count) {
+    const str = String(Math.min(n, 10 ** count - 1)).padStart(count, '0');
+    const gap = dw * 0.45;
+    const total = count * dw + (count - 1) * gap;
+    for (let i = 0; i < count; i++) {
+      digit(cxr - total / 2 + i * (dw + gap), cyr - dh / 2, dw, dh, +str[i]);
+    }
+  }
+
+  /* ---------- dynamic playfield pieces ---------- */
+  function drawFlipper(f) {
+    const c = Math.cos(f.a), sn = Math.sin(f.a);
+    const tx = f.pivot[0] + c * f.len, ty = f.pivot[1] + sn * f.len;
+    cx.lineCap = 'round';
+    cx.strokeStyle = '#26221c';
+    cx.lineWidth = f.r * 2;
+    cx.beginPath(); cx.moveTo(f.pivot[0], f.pivot[1]); cx.lineTo(tx, ty); cx.stroke();
+    cx.strokeStyle = '#b8352c';
+    cx.lineWidth = f.r * 2 - 5;
+    cx.beginPath(); cx.moveTo(f.pivot[0], f.pivot[1]); cx.lineTo(tx, ty); cx.stroke();
+    cx.fillStyle = '#d8b25a';
+    cx.beginPath(); cx.arc(f.pivot[0], f.pivot[1], 6, 0, H.TAU); cx.fill();
+  }
+
+  function draw(t) {
+    if (!cv.width || !pfSprite) { resize(); if (!pfSprite) return; }
+    const S = H.rules.S;
+    const rm = H.rm.matches;
+    cx.clearRect(0, 0, cv.width, cv.height);
+
+    /* backglass */
+    cx.drawImage(bbSprite, 0, 0);
+    {
+      cx.save();
+      cx.scale(s, s);
+      const showBest = S.mode === 'attract' && Math.floor(t / 2600) % 2 === 0;
+      glassNumber(showBest ? S.best : S.score, 226, 111, 30, 40, 6);
+      glassNumber(S.mode === 'attract' || S.mode === 'over' ? 0 : S.ballNum, 126, 150, 9, 14, 1);
+      glassNumber(Math.min(Math.floor(S.best / 1000), 999), 326, 150, 9, 14, 3);
+      /* status lamps in the glass */
+      cx.font = 'small-caps 700 13px Georgia, serif';
+      cx.textAlign = 'center';
+      const gover = S.mode === 'over' || S.mode === 'attract';
+      cx.fillStyle = gover ? '#ffb84d' : 'rgba(255,184,77,.16)';
+      cx.fillText('GAME OVER', 226, 156);
+      if (S.flash.get('tilt') > t || S.tilted) {
+        cx.fillStyle = '#e05545';
+        cx.fillText('TILT', 226, 84);
+      }
+      cx.restore();
+    }
+
+    /* playfield */
+    cx.drawImage(pfSprite, 0, Math.round(GEO.BB * s));
+    cx.save();
+    cx.translate(0, Math.round(GEO.BB * s));
+    cx.scale(s, s);
+
+    const F = (k) => (S.flash.get(k) || 0) > t;
+    const chase = S.mode === 'attract' && !rm ? Math.floor(t / 210) % 9 : -1;
+
+    /* inserts */
+    const ins = GEO.inserts;
+    ins.lanes.forEach((p, i) => lamp(p.x, p.y, p.r, i === S.litLane || F('lane' + i) || chase === i, F('lane' + i)));
+    ins.bonus.forEach((p, i) => lamp(p.x, p.y, p.r, (S.multIx > i) || F('bonus' + i) || chase === i + 3, F('bonus' + i)));
+    {
+      const ex = H.rules.express();
+      const strobe = ex && !rm ? Math.floor(t / 140) % 2 === 0 : ex;
+      lamp(ins.express.x, ins.express.y, ins.express.r, strobe || F('express') && rm || chase === 6, true);
+    }
+    lamp(ins.shootAgain.x, ins.shootAgain.y, ins.shootAgain.r,
+      (S.mode === 'play' && performance.now() < S.saveUntil) || F('shootAgain') || chase === 7, F('shootAgain'));
+    ins.rail.forEach((p, i) => lamp(p.x, p.y, p.r, !GEO.targets[i].up || F('rail' + i) || chase === 8, F('rail' + i)));
+    GEO.pops.forEach((p, i) => { if (F('pop' + i)) lamp(p.x, p.y, 16, true, true); });
+    GEO.slings.forEach((sl, i) => { if (F('sling' + i)) lamp(sl.cx, sl.cy, 12, true, true); });
+
+    /* pop bumper caps (over the glow) */
+    for (const p of GEO.pops) {
+      cx.fillStyle = '#e9ddc4';
+      cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, H.TAU); cx.fill();
+      cx.lineWidth = 5; cx.strokeStyle = '#b8352c';
+      cx.stroke();
+      cx.lineWidth = 2; cx.strokeStyle = '#8d2a22';
+      cx.beginPath(); cx.arc(p.x, p.y, p.r - 8, 0, H.TAU); cx.stroke();
+      cx.fillStyle = '#8d2a22';
+      cx.beginPath(); cx.arc(p.x, p.y, 4.5, 0, H.TAU); cx.fill();
+    }
+
+    /* drop targets */
+    for (const tg of GEO.targets) {
+      const y0 = tg.seg.y1, y1 = tg.seg.y2;
+      if (tg.up) {
+        cx.fillStyle = '#b8352c';
+        cx.fillRect(378, y0, 9, y1 - y0);
+        cx.fillStyle = '#e9ddc4';
+        cx.fillRect(378, y0 + 3, 3, y1 - y0 - 6);
+      } else {
+        cx.fillStyle = 'rgba(38,34,28,.55)';
+        cx.fillRect(380, y0 + 2, 6, y1 - y0 - 4);
+      }
+    }
+
+    /* the spinner: a plate tumbling on a horizontal axle */
+    {
+      const sp = GEO.spinner;
+      const h = Math.abs(Math.cos(sp.spin)) * 22 + 3;
+      cx.strokeStyle = '#8a8f96';
+      cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(sp.x - sp.halfW, sp.y); cx.lineTo(sp.x + sp.halfW, sp.y); cx.stroke();
+      const g = cx.createLinearGradient(0, sp.y - h / 2, 0, sp.y + h / 2);
+      g.addColorStop(0, '#e8c98f'); g.addColorStop(.5, '#d8b25a'); g.addColorStop(1, '#8a6a2c');
+      cx.fillStyle = g;
+      cx.fillRect(sp.x - 13, sp.y - h / 2, 26, h);
+      cx.strokeStyle = '#4a3222'; cx.lineWidth = 1.4;
+      cx.strokeRect(sp.x - 13, sp.y - h / 2, 26, h);
+    }
+
+    /* flippers */
+    for (const f of GEO.flippers) drawFlipper(f);
+
+    /* the ball */
+    const b = H.phys.ball;
+    if (b.active || S.mode === 'serve') {
+      cx.fillStyle = 'rgba(0,0,0,.3)';
+      cx.beginPath(); cx.ellipse(b.x + 3, b.y + 5, H.phys.R, H.phys.R * .75, 0, 0, H.TAU); cx.fill();
+      const g = cx.createRadialGradient(b.x - 4, b.y - 5, 1, b.x, b.y, H.phys.R);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.35, '#cfd4da'); g.addColorStop(1, '#5d646d');
+      cx.fillStyle = g;
+      cx.beginPath(); cx.arc(b.x, b.y, H.phys.R, 0, H.TAU); cx.fill();
+      /* the playfield reflects in the chrome */
+      cx.fillStyle = 'rgba(233,221,196,.5)';
+      cx.beginPath(); cx.arc(b.x - 3.5, b.y - 4.5, 3.2, 0, H.TAU); cx.fill();
+    }
+
+    /* bonus countdown: the units drain visibly */
+    if (S.bonusAnim) {
+      cx.fillStyle = 'rgba(38,34,28,.85)';
+      cx.font = 'bold 24px Georgia, serif';
+      cx.textAlign = 'center';
+      cx.fillText(`${S.bonusAnim.left} × ${S.bonusAnim.mult}`, 226, 680);
+    }
+
+    cx.restore();
+  }
+
+  /* ---------- the master loop ---------- */
+  function loop(dt, now) {
+    H.phys.step(dt);
+    H.rules.update();
+    draw(now);
+  }
+
+  function boot() {
+    resize();
+    H.ticker.add(loop);
+  }
+
+  return { boot, resize, draw, frame: loop };
+})();
+
+
+/* HIGHBALL — sound. A 1978 chime box and its friends, all synthesized:
+   three-tone score chimes, the flipper THUNK, the sling snap, the spinner
+   ratchet, the crossing bell of THE EXPRESS, and the knocker — the most
+   satisfying sound a machine ever made about giving you something free.
+
+   THE LAW: no sound before a gesture; the chip never lies; opt-out
+   remembered; hidden tabs silent. */
+H.snd = (() => {
+  let ctx = null, master = null;
+  let enabled = H.store.get('sound', true);
+  const chip = document.getElementById('sound-toggle');
+
+  function build() {
+    if (ctx) return;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16; comp.knee.value = 20; comp.ratio.value = 5;
+    master = ctx.createGain();
+    master.gain.value = 0.85;
+    master.connect(comp).connect(ctx.destination);
+    document.addEventListener('visibilitychange', () => {
+      if (!ctx) return;
+      if (document.hidden) ctx.suspend();
+      else if (enabled) ctx.resume().then(reflect).catch(reflect);
+    });
+    ctx.onstatechange = reflect;
+  }
+  function reflect() {
+    const on = !!(ctx && ctx.state === 'running' && enabled);
+    if (chip) chip.setAttribute('aria-pressed', String(on));
+  }
+  function arm() {
+    if (!enabled) return;
+    build();
+    if (ctx.state !== 'running') ctx.resume().then(reflect).catch(reflect);
+    else reflect();
+  }
+  function toggle() {
+    enabled = !enabled;
+    H.store.set('sound', enabled);
+    if (enabled) { build(); ctx.resume().then(reflect).catch(reflect); H.say('Sound on.'); }
+    else { if (ctx) ctx.suspend(); reflect(); H.say('Sound off.'); }
+  }
+  if (chip) chip.addEventListener('click', toggle);
+  const ok = () => ctx && ctx.state === 'running' && enabled;
+  const now = () => ctx.currentTime;
+
+  /* one struck chime bar: square-ish partial + fifth, fast decay */
+  function bar(f0, when, vel = 1, decay = 0.6) {
+    for (const [ratio, amp] of [[1, 1], [2.76, .28], [5.4, .1]]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = f0 * ratio;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(0.22 * amp * vel, when + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + decay / Math.sqrt(ratio));
+      o.connect(g).connect(master);
+      o.start(when); o.stop(when + decay + 0.1);
+    }
+  }
+  function thump(f0, when, vel = 1, len = 0.08) {
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f0, when);
+    o.frequency.exponentialRampToValueAtTime(Math.max(40, f0 * 0.4), when + len);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(0.3 * vel, when + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + len + 0.03);
+    o.connect(g).connect(master);
+    o.start(when); o.stop(when + len + 0.1);
+  }
+  function snap(when, vel = 1) {
+    const len = ctx.sampleRate * 0.03;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const n = ctx.createBufferSource(); n.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 1.2;
+    const g = ctx.createGain(); g.gain.value = 0.22 * vel;
+    n.connect(bp).connect(g).connect(master);
+    n.start(when);
+  }
+
+  const CHIMES = [523.25, 659.25, 783.99]; /* C5 E5 G5 — the classic box */
+
+  return {
+    arm, toggle, reflect,
+    get enabled() { return enabled; },
+    chime(i) { if (ok()) bar(CHIMES[i % 3], now(), 0.9); },
+    pop() { if (ok()) { thump(210, now(), 1, 0.05); bar(CHIMES[2], now() + 0.01, 0.7, 0.4); } },
+    sling() { if (ok()) snap(now(), 1); },
+    target() { if (ok()) { snap(now(), 0.7); bar(CHIMES[1], now() + 0.01, 0.8, 0.45); } },
+    bank() { if (ok()) { bar(CHIMES[0], now(), 1); bar(CHIMES[1], now() + 0.12, 1); bar(CHIMES[2], now() + 0.24, 1, 0.9); } },
+    lane(lit) { if (ok()) bar(lit ? CHIMES[2] : CHIMES[0], now(), lit ? 1 : 0.6, 0.5); },
+    spin() { if (ok()) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 2300 + Math.random() * 300; g.gain.setValueAtTime(0.05, now()); g.gain.exponentialRampToValueAtTime(0.0001, now() + 0.03); o.connect(g).connect(master); o.start(); o.stop(now() + 0.04); } },
+    rollover() { if (ok()) bar(CHIMES[1], now(), 0.55, 0.35); },
+    flipperThunk() { if (ok()) thump(140, now(), 0.9, 0.05); },
+    nudgeThud() { if (ok()) thump(90, now(), 0.7, 0.09); },
+    tiltBuzz() {
+      if (!ok()) return;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = 68;
+      g.gain.setValueAtTime(0.16, now());
+      g.gain.setValueAtTime(0.16, now() + 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, now() + 0.85);
+      o.connect(g).connect(master);
+      o.start(); o.stop(now() + 0.9);
+    },
+    drain() { if (ok()) { thump(120, now(), 1, 0.14); thump(70, now() + 0.1, 0.9, 0.2); } },
+    ballSave() { if (ok()) { bar(CHIMES[0], now(), .8); bar(CHIMES[2], now() + 0.1, .9, .6); } },
+    launch(power) { if (ok()) { snap(now(), 0.6 + power * 0.5); thump(180 + power * 120, now(), 0.8, 0.07); } },
+    knocker() {
+      if (!ok()) return;
+      const when = now();
+      thump(420, when, 1.3, 0.02);
+      snap(when, 1.6);
+      thump(180, when + 0.01, 1.2, 0.05);
+    },
+    startup() { if (ok()) { bar(CHIMES[0], now(), .9); bar(CHIMES[2], now() + 0.16, .9, .7); } },
+    gameOver() { if (ok()) { bar(CHIMES[2], now(), .9); bar(CHIMES[1], now() + 0.18, .9); bar(CHIMES[0], now() + 0.36, 1, 1.1); } },
+    /* the crossing bell: two-tone, rings through the whole EXPRESS */
+    expressBell() {
+      if (!ok()) return;
+      let t = now();
+      for (let i = 0; i < 14; i++) {
+        bar(i % 2 ? 880 : 698.5, t, 0.75, 0.5);
+        t += 0.27;
+      }
+    },
+  };
+})();
+
+
+/* HIGHBALL — the cabinet. Flippers on the arrows (or the sides of the
+   screen), a plunger you actually pull, a nudge that the tilt bob judges,
+   and the apron cards one chip away. */
+(() => {
+  const GEO = H.geo;
+  const flipL = document.getElementById('flip-left');
+  const flipR = document.getElementById('flip-right');
+  const plunge = document.getElementById('plunge');
+  const startBtn = document.getElementById('start-btn');
+  const cardsBtn = document.getElementById('cards-toggle');
+  const cards = document.getElementById('cards');
+  const cardsClose = document.getElementById('cards-close');
+
+  const anyGesture = () => { H.snd.arm(); H.ticker.kick(); };
+  addEventListener('pointerdown', anyGesture, { capture: true });
+  addEventListener('pointerup', anyGesture, { capture: true });
+  addEventListener('keydown', anyGesture, { capture: true });
+
+  /* ---------- flippers ---------- */
+  function setFlip(ix, down) {
+    const f = GEO.flippers[ix];
+    if (H.rules.S.tilted) { f.pressed = false; return; }
+    if (down && !f.pressed) H.rules.laneChange();
+    f.pressed = down;
+    H.ticker.kick();
+  }
+  const bindHold = (el, ix) => {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } setFlip(ix, true); });
+    const up = () => setFlip(ix, false);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+    el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); setFlip(ix, true); } });
+    el.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') setFlip(ix, false); });
+    el.addEventListener('blur', up);
+  };
+  bindHold(flipL, 0);
+  bindHold(flipR, 1);
+
+  /* ---------- plunger ---------- */
+  /* a soft plunge falls back to the plunger — and the plunger, like the
+     real one, is happy to try again */
+  const ballAtPlunger = () =>
+    H.rules.S.mode === 'serve' ||
+    (H.rules.S.mode === 'play' && H.phys.ball.active && H.phys.ball.x > 404 && H.phys.ball.y > 700);
+  let pullT0 = null;
+  function pullStart(e) {
+    if (e) e.preventDefault();
+    if (pullT0 !== null) return;
+    if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { H.rules.start(); }
+    if (!ballAtPlunger()) return;
+    pullT0 = performance.now();
+    plunge.classList.add('pulled');
+  }
+  function pullRelease() {
+    if (pullT0 === null) return;
+    const power = H.clamp((performance.now() - pullT0) / 1400, 0.12, 1);
+    pullT0 = null;
+    plunge.classList.remove('pulled');
+    if (!ballAtPlunger()) return;
+    H.phys.launch(power);
+    H.rules.launchDone();
+    H.snd.launch(power);
+    H.say(power > 0.75 ? 'Full plunge — riding the orbit.' : 'Launched.');
+  }
+  plunge.addEventListener('pointerdown', (e) => { try { plunge.setPointerCapture(e.pointerId); } catch { } pullStart(e); });
+  plunge.addEventListener('pointerup', pullRelease);
+  plunge.addEventListener('pointercancel', pullRelease);
+  plunge.addEventListener('lostpointercapture', pullRelease);
+  plunge.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); pullStart(e); } });
+  plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
+  addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
+
+  /* ---------- the cards ---------- */
+  function showCards(open) {
+    cards.hidden = !open;
+    cardsBtn.setAttribute('aria-expanded', String(open));
+    if (open) cardsClose.focus();
+  }
+  cardsBtn.addEventListener('click', () => showCards(cards.hidden));
+  cardsClose.addEventListener('click', () => showCards(false));
+  H.showCards = showCards;
+
+  /* ---------- start ---------- */
+  startBtn.addEventListener('click', () => {
+    if (!cards.hidden) showCards(false);
+    H.rules.start();
+  });
+
+  /* ---------- bare keys ---------- */
+  addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.id !== 'flip-left' && e.target.id !== 'flip-right') {
+      if (e.key === 'Escape' && !cards.hidden) showCards(false);
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowLeft': case 'z': case 'Z': if (!e.repeat) setFlip(0, true); break;
+      case 'ArrowRight': case '/': if (!e.repeat) setFlip(1, true); break;
+      case ' ': if (!e.repeat) pullStart(e); e.preventDefault(); break;
+      case 'Enter': if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); } break;
+      case 'a': case 'A': H.phys.nudge(150, -60); break;
+      case 'd': case 'D': H.phys.nudge(-150, -60); break;
+      case 'w': case 'W': H.phys.nudge(0, -170); break;
+      case 'Escape': if (!cards.hidden) showCards(false); break;
+      default: return;
+    }
+  });
+  addEventListener('keyup', (e) => {
+    switch (e.key) {
+      case 'ArrowLeft': case 'z': case 'Z': setFlip(0, false); break;
+      case 'ArrowRight': case '/': setFlip(1, false); break;
+      case ' ': pullRelease(); break;
+    }
+  });
+})();
+
+
+/* HIGHBALL — arrival. The room lights come up on a machine mid-attract;
+   first visit, the apron cards present themselves once, the way an
+   operator would walk you over and point. */
+(() => {
+  try {
+    if (!H.rm.matches) document.body.classList.add('arriving');
+
+    H.render.boot();
+
+    document.querySelectorAll('button[disabled]').forEach(b => { b.disabled = false; });
+
+    if (!H.rm.matches) {
+      setTimeout(() => document.body.classList.remove('arriving'), 900);
+    }
+
+    /* the cards greet the first visit, once */
+    if (!H.store.get('visited', false)) {
+      H.store.set('visited', true);
+      setTimeout(() => { if (H.rules.S.mode === 'attract') H.showCards(true); }, 1300);
+    }
+
+    setTimeout(() => {
+      H.say('A pinball table, three balls. Enter starts a game; hold Space to pull the plunger; arrow keys flip. The Cards button repeats the rules.');
+    }, 1500);
+  } catch (err) {
+    console.error(err);
+    const p = document.createElement('p');
+    p.style.cssText = 'position:fixed;inset:auto 0 40px 0;text-align:center;color:#b9a988;font:15px Georgia,serif;letter-spacing:.14em;';
+    p.textContent = 'The table failed to start. A pinball machine lives here — try a newer browser.';
+    document.body.appendChild(p);
+  }
+})();
+
+</script>
+</body>
+</html>

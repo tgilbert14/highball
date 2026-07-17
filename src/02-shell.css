@@ -1,0 +1,231 @@
+/* HIGHBALL — shell. The machine stands in a dark room: backbox above,
+   playfield below, two flipper buttons on the cabinet sides. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  background: var(--room);
+  color: var(--cream);
+  font-family: var(--serif);
+  overflow: hidden;
+}
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background:
+    radial-gradient(100vmax 70vmax at 50% 8%, rgba(255,184,77,.06) 0%, transparent 55%),
+    radial-gradient(90vmax 90vmax at 50% 118%, #000 0%, transparent 62%);
+  pointer-events: none;
+}
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  clip-path: inset(50%); overflow: hidden; white-space: nowrap;
+}
+a.skip:focus-visible {
+  width: auto; height: auto; clip-path: none;
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 60;
+  background: var(--wood); color: var(--cream);
+  font-variant: small-caps; letter-spacing: .14em; text-decoration: none;
+  padding: 9px 16px; border: 1px solid var(--brass);
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+
+/* ---- masthead ---- */
+.masthead {
+  position: fixed; top: 22px; left: 28px; z-index: 30;
+}
+.masthead .eyebrow {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .34em;
+  color: #7a6a55;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.masthead h1 {
+  font-size: clamp(20px, 3vmin, 28px);
+  font-weight: 400;
+  font-variant: small-caps;
+  letter-spacing: .16em;
+}
+.masthead .sub {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .24em;
+  color: var(--brass);
+  margin-top: 5px;
+  text-transform: uppercase;
+}
+
+/* ---- the machine ---- */
+.machine {
+  position: fixed; inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+}
+.table {
+  position: relative;
+  height: min(96vh, 96svh);
+  aspect-ratio: 450 / 1100;   /* backbox + playfield, portrait */
+  max-width: 96vw;
+}
+#pf {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block;
+  border-radius: 10px;
+  box-shadow: 0 40px 90px rgba(0,0,0,.8), 0 0 0 1px #241812;
+  touch-action: none;
+}
+
+/* cabinet flipper buttons: giant side touch zones on coarse pointers */
+.flip-zone {
+  position: fixed; top: 0; bottom: 0; width: 34vw;
+  z-index: 20; border: 0; background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  display: none;
+  color: transparent;
+}
+.flip-zone.left { left: 0; }
+.flip-zone.right { right: 0; }
+@media (pointer: coarse) {
+  .flip-zone { display: block; }
+}
+.flip-zone:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; }
+
+/* ---- the deck ---- */
+.deck {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 10px; z-index: 30;
+}
+.deck button {
+  font-family: var(--mono);
+  font-size: 10px; letter-spacing: .24em; text-transform: uppercase;
+  color: #b9a988;
+  background: rgba(36,24,18,.78);
+  border: 1px solid #4a3222;
+  border-radius: 999px;
+  padding: 9px 16px 8px;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+}
+.deck button:hover { color: var(--cream); border-color: var(--brass); }
+.deck button[aria-pressed="true"] { color: var(--lamp); border-color: var(--brass); }
+.deck button[aria-pressed="true"]::before { content: '\25CF\2002'; font-size: 7px; vertical-align: 2px; }
+.deck button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* the plunger: a real knob over the shooter lane */
+.plunge {
+  position: absolute;
+  right: 0.2%; bottom: 1%;
+  width: 8.5%; height: 7%;
+  border: 0; cursor: grab;
+  border-radius: 40% 40% 46% 46%;
+  background:
+    radial-gradient(circle at 42% 30%, #e05545 0%, #a02a20 55%, #571510 100%);
+  box-shadow: 0 4px 12px rgba(0,0,0,.6), inset 0 2px 3px rgba(255,255,255,.35);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
+  z-index: 20;
+}
+.plunge::after { content: ''; position: absolute; inset: -14px; } /* fat thumb target */
+.plunge:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.plunge.pulled { transform: translateY(14%); }
+
+/* ---- the apron cards (the machine explains itself, like machines did) ---- */
+.cards {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  align-content: center;
+  gap: 14px;
+  background: rgba(10,6,4,.72);
+  backdrop-filter: blur(3px);
+  padding: 4vmin;
+}
+.cards .card {
+  width: min(430px, 92vw);
+  background: linear-gradient(175deg, #f2ead6, #e2d5b8);
+  color: #33291d;
+  border-radius: 4px;
+  border: 1.5px solid #b8352c;
+  outline: 1px solid #d8c9a8;
+  outline-offset: -6px;
+  box-shadow: 0 24px 60px rgba(0,0,0,.65);
+  padding: 16px 22px 14px;
+  transform: rotate(-.4deg);
+}
+.cards .card + .card { transform: rotate(.5deg); }
+.cards h2 {
+  font-variant: small-caps;
+  font-size: 15px; letter-spacing: .18em;
+  color: #8d2a22;
+  border-bottom: 1px solid #c8b795;
+  padding-bottom: 6px; margin-bottom: 8px;
+  font-weight: 600;
+}
+.cards ol { list-style: none; }
+.cards li {
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding: 2px 0;
+}
+.cards kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  background: #fff9ec;
+  border: 1px solid #c8b795;
+  border-bottom-width: 2px;
+  border-radius: 3px;
+  padding: 0 5px;
+}
+.cards strong { color: #8d2a22; letter-spacing: .06em; }
+.card-close {
+  font-family: var(--mono);
+  font-size: 11px; letter-spacing: .3em; text-transform: uppercase;
+  color: var(--room);
+  background: var(--brass);
+  border: 0; border-radius: 999px;
+  padding: 12px 34px 11px;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(0,0,0,.5);
+}
+.card-close:hover { background: var(--lamp-hot); }
+.card-close:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+
+/* ---- arrival ---- */
+.masthead, .deck { opacity: 1; transition: opacity 1.2s ease .2s; }
+body.arriving .masthead, body.arriving .deck { opacity: 0; }
+
+/* ---- noscript ---- */
+.brochure {
+  position: fixed; inset: 0; z-index: 40;
+  display: grid; place-items: center;
+  background: var(--room);
+  text-align: center;
+  padding: 5vmin;
+}
+.brochure svg { width: min(50vmin, 300px); height: auto; margin-bottom: 4vmin; }
+.brochure p {
+  font-variant: small-caps; letter-spacing: .18em;
+  color: #b9a988; font-size: 15px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masthead, .deck { transition: none; }
+}
+@media (forced-colors: active) {
+  .deck button { border: 1px solid ButtonText; }
+  .deck button[aria-pressed="true"] { border: 3px double Highlight; forced-color-adjust: none; color: Highlight; }
+}
+
+@media (max-width: 560px) {
+  .masthead { top: 10px; left: 14px; }
+  .masthead h1 { font-size: 17px; }
+  .masthead .sub { display: none; }
+  .machine { padding: 4px; }
+  .table { height: min(97vh, 97svh); }
+  .deck { bottom: 8px; }
+  .deck button { padding: 7px 12px 6px; }
+}

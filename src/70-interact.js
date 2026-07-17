@@ -1,0 +1,115 @@
+/* HIGHBALL — the cabinet. Flippers on the arrows (or the sides of the
+   screen), a plunger you actually pull, a nudge that the tilt bob judges,
+   and the apron cards one chip away. */
+(() => {
+  const GEO = H.geo;
+  const flipL = document.getElementById('flip-left');
+  const flipR = document.getElementById('flip-right');
+  const plunge = document.getElementById('plunge');
+  const startBtn = document.getElementById('start-btn');
+  const cardsBtn = document.getElementById('cards-toggle');
+  const cards = document.getElementById('cards');
+  const cardsClose = document.getElementById('cards-close');
+
+  const anyGesture = () => { H.snd.arm(); H.ticker.kick(); };
+  addEventListener('pointerdown', anyGesture, { capture: true });
+  addEventListener('pointerup', anyGesture, { capture: true });
+  addEventListener('keydown', anyGesture, { capture: true });
+
+  /* ---------- flippers ---------- */
+  function setFlip(ix, down) {
+    const f = GEO.flippers[ix];
+    if (H.rules.S.tilted) { f.pressed = false; return; }
+    if (down && !f.pressed) H.rules.laneChange();
+    f.pressed = down;
+    H.ticker.kick();
+  }
+  const bindHold = (el, ix) => {
+    el.addEventListener('pointerdown', (e) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { } setFlip(ix, true); });
+    const up = () => setFlip(ix, false);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('lostpointercapture', up);
+    el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); setFlip(ix, true); } });
+    el.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') setFlip(ix, false); });
+    el.addEventListener('blur', up);
+  };
+  bindHold(flipL, 0);
+  bindHold(flipR, 1);
+
+  /* ---------- plunger ---------- */
+  /* a soft plunge falls back to the plunger — and the plunger, like the
+     real one, is happy to try again */
+  const ballAtPlunger = () =>
+    H.rules.S.mode === 'serve' ||
+    (H.rules.S.mode === 'play' && H.phys.ball.active && H.phys.ball.x > 404 && H.phys.ball.y > 700);
+  let pullT0 = null;
+  function pullStart(e) {
+    if (e) e.preventDefault();
+    if (pullT0 !== null) return;
+    if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { H.rules.start(); }
+    if (!ballAtPlunger()) return;
+    pullT0 = performance.now();
+    plunge.classList.add('pulled');
+  }
+  function pullRelease() {
+    if (pullT0 === null) return;
+    const power = H.clamp((performance.now() - pullT0) / 1400, 0.12, 1);
+    pullT0 = null;
+    plunge.classList.remove('pulled');
+    if (!ballAtPlunger()) return;
+    H.phys.launch(power);
+    H.rules.launchDone();
+    H.snd.launch(power);
+    H.say(power > 0.75 ? 'Full plunge — riding the orbit.' : 'Launched.');
+  }
+  plunge.addEventListener('pointerdown', (e) => { try { plunge.setPointerCapture(e.pointerId); } catch { } pullStart(e); });
+  plunge.addEventListener('pointerup', pullRelease);
+  plunge.addEventListener('pointercancel', pullRelease);
+  plunge.addEventListener('lostpointercapture', pullRelease);
+  plunge.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); pullStart(e); } });
+  plunge.addEventListener('keyup', (e) => { if (e.key === 'Enter' || e.key === ' ') pullRelease(); });
+  addEventListener('blur', () => { pullRelease(); setFlip(0, false); setFlip(1, false); });
+
+  /* ---------- the cards ---------- */
+  function showCards(open) {
+    cards.hidden = !open;
+    cardsBtn.setAttribute('aria-expanded', String(open));
+    if (open) cardsClose.focus();
+  }
+  cardsBtn.addEventListener('click', () => showCards(cards.hidden));
+  cardsClose.addEventListener('click', () => showCards(false));
+  H.showCards = showCards;
+
+  /* ---------- start ---------- */
+  startBtn.addEventListener('click', () => {
+    if (!cards.hidden) showCards(false);
+    H.rules.start();
+  });
+
+  /* ---------- bare keys ---------- */
+  addEventListener('keydown', (e) => {
+    if (e.target instanceof HTMLElement && ['BUTTON', 'INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.id !== 'flip-left' && e.target.id !== 'flip-right') {
+      if (e.key === 'Escape' && !cards.hidden) showCards(false);
+      return;
+    }
+    switch (e.key) {
+      case 'ArrowLeft': case 'z': case 'Z': if (!e.repeat) setFlip(0, true); break;
+      case 'ArrowRight': case '/': if (!e.repeat) setFlip(1, true); break;
+      case ' ': if (!e.repeat) pullStart(e); e.preventDefault(); break;
+      case 'Enter': if (H.rules.S.mode === 'attract' || H.rules.S.mode === 'over') { if (!cards.hidden) showCards(false); H.rules.start(); } break;
+      case 'a': case 'A': H.phys.nudge(150, -60); break;
+      case 'd': case 'D': H.phys.nudge(-150, -60); break;
+      case 'w': case 'W': H.phys.nudge(0, -170); break;
+      case 'Escape': if (!cards.hidden) showCards(false); break;
+      default: return;
+    }
+  });
+  addEventListener('keyup', (e) => {
+    switch (e.key) {
+      case 'ArrowLeft': case 'z': case 'Z': setFlip(0, false); break;
+      case 'ArrowRight': case '/': setFlip(1, false); break;
+      case ' ': pullRelease(); break;
+    }
+  });
+})();
